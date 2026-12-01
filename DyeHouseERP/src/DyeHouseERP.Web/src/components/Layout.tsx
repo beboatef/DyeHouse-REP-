@@ -75,6 +75,7 @@ const navGroups: NavGroup[] = [
     icon: <Factory size={18} />,
     items: [
       { to: "/production-orders", labelKey: "nav.jobOrders", icon: <ClipboardList size={16} /> },
+      { to: "/production-resources", labelKey: "prodResources.title", icon: <Settings size={16} /> },
       { to: "/ready-goods", labelKey: "nav.readyGoods", icon: <PackageCheck size={16} /> },
       { to: "/separates", labelKey: "nav.separates", icon: <GitBranch size={16} /> },
       { to: "/deliveries", labelKey: "nav.delivery", icon: <Truck size={16} /> }

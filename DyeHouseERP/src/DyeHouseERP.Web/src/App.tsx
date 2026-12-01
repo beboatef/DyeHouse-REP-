@@ -26,6 +26,7 @@ const WarehousesPage = lazy(() => import("@/pages/WarehousesPage"));
 const WarehouseHubPage = lazy(() => import("@/pages/WarehouseHubPage"));
 const RawMessagesPage = lazy(() => import("@/pages/RawMessagesPage"));
 const ProductionStagesPage = lazy(() => import("@/pages/ProductionStagesPage"));
+const ProductionResourcesPage = lazy(() => import("@/pages/ProductionResourcesPage"));
 const ProductionOrdersPage = lazy(() => import("@/pages/ProductionOrdersPage"));
 const ProductionOrderDetailPage = lazy(() => import("@/pages/ProductionOrderDetailPage"));
 const RawExternalReleasesPage = lazy(() => import("@/pages/RawExternalReleasesPage"));
@@ -96,6 +97,7 @@ export default function App() {
               (spec sections 26 + 27) - they are factory-owned stock, not custodies. */}
           <Route path="/production-floor" element={<ProductionFloorPage />} />
           <Route path="/production-stages" element={<ProductionStagesPage />} />
+          <Route path="/production-resources" element={<ProductionResourcesPage />} />
           <Route path="/production-orders" element={<ProductionOrdersPage />} />
           <Route path="/production-orders/:id" element={<ProductionOrderDetailPage />} />
           <Route path="/users" element={<UsersPage />} />
