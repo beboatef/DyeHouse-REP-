@@ -153,16 +153,16 @@ export default function DashboardPage() {
     // a colour the rest of the interface does not use.
     series: isDark
       ? ["#5b82ff", "#34d399", "#9ab7ff", "#f87171", "#fbbf24"]
-      : ["#2b5cff", "#12a06a", "#6b8dff", "#e03d3d", "#d98307"],
-    line: isDark ? "#5b82ff" : "#2b5cff",
+      : ["#6553f5", "#12a06a", "#a99bff", "#e03d3d", "#d98307"],
+    line: isDark ? "#a99bff" : "#6553f5",
     tooltipBg: isDark ? "#1d2537" : "#ffffff",
     tooltipBorder: isDark ? "#33405c" : "#eaeef6",
     tooltipText: isDark ? "#f5f7fb" : "#0f172a"
   };
 
   const attentionCount =
-    data.pendingNegativeStockRisk + data.overdueChecksCount +
-    data.pendingApprovalsCount + data.lowStockMaterialCount;
+    data.pendingNegativeStockRisk + data.pendingInspections +
+    data.pendingApprovalsCount + data.pendingFormationRequests;
 
   return (
     <>

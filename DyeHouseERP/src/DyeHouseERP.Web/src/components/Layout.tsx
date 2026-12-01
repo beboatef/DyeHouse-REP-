@@ -56,10 +56,10 @@ const navGroups: NavGroup[] = [
     icon: <Warehouse size={18} />,
     items: [
       { to: "/warehouse", labelKey: "nav.warehouseHub", icon: <Warehouse size={16} /> },
-      { to: "/raw-messages", labelKey: "nav.rawMessages", icon: <Package size={16} /> },
-      { to: "/raw-external-releases", labelKey: "nav.externalProcessing", icon: <Truck size={16} /> },
-      { to: "/customer-transfers", labelKey: "nav.customerTransfers", icon: <Handshake size={16} /> },
-      { to: "/stock-adjustments", labelKey: "nav.stockAdjustments", icon: <ClipboardList size={16} /> },
+      { to: "/raw-messages", labelKey: "raw.title", icon: <Package size={16} /> },
+      { to: "/raw-external-releases", labelKey: "wh.tab.externalProcessing", icon: <Truck size={16} /> },
+      { to: "/customer-transfers", labelKey: "wh.tab.transfersFrom", icon: <Handshake size={16} /> },
+      { to: "/stock-adjustments", labelKey: "wh.tab.adjustments", icon: <ClipboardList size={16} /> },
       { to: "/customer-returns", labelKey: "nav.customerReturns", icon: <PackageOpen size={16} /> }
     ]
   },
