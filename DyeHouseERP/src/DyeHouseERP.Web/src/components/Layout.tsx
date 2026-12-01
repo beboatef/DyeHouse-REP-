@@ -8,10 +8,9 @@ import RouteFallback from "@/components/RouteFallback";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import {
   LayoutDashboard, Users, Package, Warehouse,
-  ClipboardList, Layers3, GitBranch, PackageCheck, Truck, Receipt,
-  Wallet, FileBarChart, ScrollText, UserCog, Settings, LogOut, Factory,
-  FormInput, Ruler, BadgeDollarSign, LifeBuoy, Languages, ShieldCheck, PackageOpen,
-  ShoppingCart, Banknote, Handshake, ClipboardCheck, Tags, Database,
+  ClipboardList, Layers3, GitBranch, PackageCheck, Truck,
+  FileBarChart, ScrollText, UserCog, Settings, LogOut, Factory,
+  FormInput, Ruler, Languages, PackageOpen, Handshake, ClipboardCheck, Database,
   Menu, X, PanelLeftClose, PanelLeftOpen, Sun, Moon, Monitor,
   ChevronRight, ChevronLeft, ChevronDown, Search
 } from "lucide-react";
