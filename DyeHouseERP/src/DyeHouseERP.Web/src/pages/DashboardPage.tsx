@@ -5,9 +5,8 @@ import { Card, Badge, KpiCard, QuickTile, fmt, type BadgeTone } from "@/componen
 import { revealStyle } from "@/components/motion";
 import { useI18n } from "@/i18n";
 import {
-  Users, Factory, ClipboardCheck, PackageCheck, FileWarning, Receipt,
-  FormInput, BadgeDollarSign, AlertTriangle, FlaskConical, LifeBuoy,
-  Layers, Truck, TrendingDown, Wallet, ShoppingCart, Banknote, ArrowUpRight
+  Users, Factory, ClipboardCheck, PackageCheck, FileWarning,
+  FormInput, AlertTriangle, Layers, ArrowUpRight
 } from "lucide-react";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip
