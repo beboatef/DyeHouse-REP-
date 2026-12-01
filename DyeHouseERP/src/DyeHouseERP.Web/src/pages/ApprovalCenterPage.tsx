@@ -17,7 +17,7 @@ import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
  *     implementation of every module rule;
  *   * the separation-of-duties requests (spec section 24): the negative-stock
  *     overrides raised from Customer transfers / External releases / Stock
- *     adjustments / Raw allocation. Approving one EXECUTES the module's own
+ *     formation requests. Approving one EXECUTES the module's own
  *     command, which consumes the request in the same transaction as the stock
  *     movement. The requester can never be the approver - the rule is enforced
  *     server-side from the authenticated session, not by hiding a button.

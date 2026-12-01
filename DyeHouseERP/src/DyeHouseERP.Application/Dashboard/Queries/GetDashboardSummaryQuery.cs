@@ -104,9 +104,8 @@ public class GetDashboardSummaryQueryHandler : IRequestHandler<GetDashboardSumma
     }
 
     /// <summary>
-    /// The dashboard's "recent transactions" feed (spec section 51). Reads real
-    /// posted documents only - receipts, invoices, goods receipts and material
-    /// sales - each linking back to the screen that owns it.
+    /// The dashboard's "recent transactions" feed. Reads operational documents only -
+    /// raw receipts and production orders - each linking back to its owning screen.
     /// </summary>
     private async Task<List<RecentTransactionDto>> BuildRecentTransactionsAsync(CancellationToken ct)
     {

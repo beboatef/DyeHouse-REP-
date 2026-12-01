@@ -15,8 +15,8 @@ namespace DyeHouseERP.API.Startup;
 ///
 /// It does three things, in this order:
 ///   1. the schema (pending migrations, or EnsureCreated when the repository has no migration yet);
-///   2. the master data the application cannot run without: document numbering, the four stock
-///      warehouses, purchase units, production stages, machines and shifts. Every seeder is
+///   2. the master data the application cannot run without: document numbering, the two fabric
+///      warehouses, production stages, machines and shifts. Every seeder is
 ///      idempotent - it inserts only what is missing and never edits what an administrator changed;
 ///   3. the FIRST administrator - only when the Users table is still empty, and only from
 ///      credentials the operator supplies. There is no default production password, and the
@@ -159,18 +159,17 @@ public static class DatabaseBootstrap
     }
 
     /// <summary>
-    /// Master data only: numbering, the four warehouses, purchase units, stages, machines, shifts.
+    /// Master data only: numbering, the two fabric warehouses, stages, machines and shifts.
     /// All of it is insert-if-missing, so running it on every start and on every deploy is safe.
     /// </summary>
     private static async Task SeedMasterDataAsync(IServiceProvider services, ApplicationDbContext db, ILogger logger)
     {
         var seederLogger = services.GetRequiredService<ILogger<Program>>();
 
-        logger.LogInformation("Database: ensuring master data (numbering, warehouses, units, stages, machines, shifts).");
+        logger.LogInformation("Database: ensuring master data (numbering, fabric warehouses, stages, machines, shifts).");
 
         await DocumentSequenceSeeder.SeedAsync(db);
         await WarehouseSeeder.SeedAsync(db);
-        await PurchaseUnitSeeder.SeedAsync(db);
         await ProductionStageSeeder.SeedAsync(db, seederLogger);
         await MachineSeeder.SeedAsync(db, seederLogger);
         await ProductionShiftSeeder.SeedAsync(db, seederLogger);
