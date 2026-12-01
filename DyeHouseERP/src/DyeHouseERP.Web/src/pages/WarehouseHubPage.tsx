@@ -12,34 +12,27 @@ import RequestFailure, { RequestFailureRow } from "@/components/RequestFailure";
 import { useI18n } from "@/i18n";
 
 /**
- * THE WAREHOUSE SCREEN - one warehouse at a time, chosen from a DROPDOWN.
+ * THE WAREHOUSE SCREEN - one fabric warehouse at a time, chosen from a DROPDOWN.
  *
- * The four stock warehouses (WH-RAW, WH-RDY, WH-MAT, WH-SUP) are NOT tabs: the user picks one, and every
- * figure on the page - balances, ledger movements, the item card, receipts/issues/adjustments and the
- * reports - is read for THAT warehouse. The warehouse is sent to the server with every request, so this
- * is a real scope and not a filter drawn over a combined view: two warehouses holding the same item can
- * never add their stock together here.
+ * The two fabric warehouses (WH-RAW and WH-RDY) are not tabs: the user picks one, and every
+ * balance, movement, item card, receipt/issue and report is read for that warehouse only.
+ * The warehouse is sent to the server with every request, so raw fabric and ready fabric
+ * balances are never combined into one stock figure.
  *
- * Nothing on this page stores or caches a balance: each section reads the append-only ledger, which is
- * what makes the figures current and traceable to the documents behind them.
+ * Balances are derived from the current inventory ledger records and remain traceable to
+ * the operational documents that created or changed each movement.
  */
 
 const STOCK_KINDS: Warehouse["kind"][] = ["RawMaterial", "ReadyGoods"];
 
 /** Which ledger a warehouse's stock lives in - the same two fabric scopes the balance screens use. */
 const scopeOf = (kind: Warehouse["kind"]): StockScope =>
-  kind === "ReadyGoods" ? "ready"
-    : kind === "Materials" ? "materials"
-      : kind === "OperatingSupplies" ? "supplies"
-        : "raw";
+  kind === "ReadyGoods" ? "ready" : "raw";
 
 const scopeLabelKey = (kind: Warehouse["kind"]) =>
-  kind === "ReadyGoods" ? "wh.kind.ReadyGoods"
-    : kind === "Materials" ? "wh.kind.Materials"
-      : kind === "OperatingSupplies" ? "wh.kind.OperatingSupplies"
-        : "wh.kind.RawMaterial";
+  kind === "ReadyGoods" ? "wh.kind.ReadyGoods" : "wh.kind.RawMaterial";
 
-/** The order the warehouses are offered in: the four the factory runs on, in workflow order. */
+/** The two fabric warehouses are offered in workflow order: raw, then ready. */
 const KIND_ORDER: Record<string, number> = { RawMaterial: 0, ReadyGoods: 1 };
 
 type Section = "overview" | "balances" | "movements" | "itemCard" | "documents" | "reports";
@@ -68,8 +61,6 @@ export default function WarehouseHubPage() {
   const legacyScope: StockScope | null = (() => {
     const tab = search.get("tab");
     if (tab === "ready") return "ready";
-    if (tab === "materials") return "materials";
-    if (tab === "supplies") return "supplies";
     if (tab === "balances" || tab === "receipts" || tab === "issues" || tab === "movements") return "raw";
     return null;
   })();
