@@ -41,6 +41,18 @@ public class GetProductionOrderByIdQueryHandler : IRequestHandler<GetProductionO
             .Where(s => stageDefIds.Contains(s.Id))
             .ToDictionaryAsync(s => s.Id, cancellationToken);
 
+        var machineIds = stageExecutions.Where(s => s.MachineId.HasValue)
+            .Select(s => s.MachineId!.Value).Distinct().ToList();
+        var machineNames = await db.Machines.AsNoTracking()
+            .Where(m => machineIds.Contains(m.Id))
+            .ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken);
+
+        var shiftIds = stageExecutions.Where(s => s.ProductionShiftId.HasValue)
+            .Select(s => s.ProductionShiftId!.Value).Distinct().ToList();
+        var shiftNames = await db.ProductionShifts.AsNoTracking()
+            .Where(s => shiftIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
+
         var allocations = await db.RawAllocations.AsNoTracking()
             .Where(a => a.ProductionOrderId == orderId)
             .ToListAsync(cancellationToken);
@@ -184,6 +196,8 @@ public class GetProductionOrderByIdQueryHandler : IRequestHandler<GetProductionO
                     WasteKg = s.WasteKg,
                     MachineId = s.MachineId,
                     ProductionShiftId = s.ProductionShiftId,
+                    MachineName = s.MachineId.HasValue && machineNames.TryGetValue(s.MachineId.Value, out var machineName) ? machineName : null,
+                    ProductionShiftName = s.ProductionShiftId.HasValue && shiftNames.TryGetValue(s.ProductionShiftId.Value, out var shiftName) ? shiftName : null,
                     Operator = s.Operator,
                     Notes = s.Notes,
                     StartedAtUtc = s.StartedAtUtc,

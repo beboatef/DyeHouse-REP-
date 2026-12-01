@@ -91,6 +91,18 @@ export default function StageRow({ stage }: { stage: StageExecution }) {
             <span className="ltr-nums">{loss}</span>
           </div>
         )}
+        {stage.machineName && (
+          <div>
+            <span className="text-ink-subtle">{t("prodResources.machineName")}: </span>
+            <span>{stage.machineName}</span>
+          </div>
+        )}
+        {stage.productionShiftName && (
+          <div>
+            <span className="text-ink-subtle">{t("prodResources.shiftName")}: </span>
+            <span>{stage.productionShiftName}</span>
+          </div>
+        )}
         {lossPct != null && (
           <div>
             <span className="text-ink-subtle">{t("stage.lossPercent")}: </span>

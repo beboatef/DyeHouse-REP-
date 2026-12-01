@@ -47,6 +47,8 @@ public class StageExecutionDto
     /// <summary>The machine and the execution shift this operation actually ran on (historical references).</summary>
     public Guid? MachineId { get; set; }
     public Guid? ProductionShiftId { get; set; }
+    public string? MachineName { get; set; }
+    public string? ProductionShiftName { get; set; }
 
     /// <summary>
     /// The operation's WASTE (الهالك), as the floor states it for the last operation before the Ready Goods

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ProductionOrdersApi, RawMessagesApi, ProductionStagesApi, type ProductionOrder, type ProductionPriority, type JobOrderType } from "@/api/client";
+import { ProductionOrdersApi, RawMessagesApi, ProductionStagesApi, MachinesApi, ProductionShiftsApi, type ProductionOrder, type ProductionPriority, type JobOrderType } from "@/api/client";
 
 import { ProductionOrdersExports } from "@/api/exports";
 import { PageHeader, Card, Button, Input, Select, Field, Badge, errorMessage } from "@/components/ui";
@@ -316,6 +316,8 @@ function StageFlowPanel({ order }: { order: ProductionOrder }) {
   // "and record what this operation consumed and produced" as well.
   const [recordFigures, setRecordFigures] = useState(false);
   const [drawingNumber, setDrawingNumber] = useState("");
+  const [machineId, setMachineId] = useState("");
+  const [productionShiftId, setProductionShiftId] = useState("");
   const [drawingReason, setDrawingReason] = useState("");
   const [inputKg, setInputKg] = useState("");
   const [inputMeter, setInputMeter] = useState("");
@@ -339,6 +341,18 @@ function StageFlowPanel({ order }: { order: ProductionOrder }) {
   const [resumeMessageId, setResumeMessageId] = useState("");
   const [resumeItemId, setResumeItemId] = useState("");
 
+  const current = order.stageExecutions.find((s) => s.status === "InProgress") ?? null;
+
+  const { data: availableMachines } = useQuery({
+    queryKey: ["machines", "for-stage", current?.stageDefinitionId],
+    queryFn: () => MachinesApi.list({ activeOnly: true, stageDefinitionId: current!.stageDefinitionId }),
+    enabled: !!current
+  });
+  const { data: activeShifts } = useQuery({
+    queryKey: ["production-shifts", "active"],
+    queryFn: () => ProductionShiftsApi.list({ activeOnly: true })
+  });
+
   const { data: stages } = useQuery({
     queryKey: ["production-stages", "all"],
     queryFn: () => ProductionStagesApi.list()
@@ -356,8 +370,6 @@ function StageFlowPanel({ order }: { order: ProductionOrder }) {
     qc.invalidateQueries({ queryKey: ["separates"] });
   };
 
-  const current = order.stageExecutions.find((s) => s.status === "InProgress") ?? null;
-
   /**
    * Moves the job to the chosen operation - ticking its box IS the move.
    *
@@ -369,7 +381,7 @@ function StageFlowPanel({ order }: { order: ProductionOrder }) {
    * item's own units and is never converted between KG and Meter.
    */
   const transferMutation = useMutation({
-    mutationFn: (input: { nextStageDefinitionId: string; recordFigures: boolean }) =>
+    mutationFn: (input: { nextStageDefinitionId: string; recordFigures: boolean; machineId?: string; productionShiftId?: string }) =>
       ProductionOrdersApi.transferStage(current!.id, {
         nextStageDefinitionId: input.nextStageDefinitionId,
         drawingNumber: drawingNumber.trim() || undefined,
@@ -382,12 +394,16 @@ function StageFlowPanel({ order }: { order: ProductionOrder }) {
         secondGradeKg: input.recordFigures && secondGradeKg ? Number(secondGradeKg) : undefined,
         secondGradeMeter: input.recordFigures && secondGradeMeter ? Number(secondGradeMeter) : undefined,
         secondGradePieceCount: input.recordFigures && secondGradePieceCount ? Number(secondGradePieceCount) : undefined,
+        machineId: input.machineId || undefined,
+        productionShiftId: input.productionShiftId || undefined,
         notes: notes.trim() || undefined
       }),
     onSuccess: () => {
       invalidate();
       setRecordFigures(false);
       setDrawingNumber("");
+      setMachineId("");
+      setProductionShiftId("");
       setInputKg("");
       setInputMeter("");
       setOutputKg("");
@@ -525,7 +541,7 @@ function StageFlowPanel({ order }: { order: ProductionOrder }) {
       return;
     }
 
-    transferMutation.mutate({ nextStageDefinitionId: stageDefinitionId, recordFigures: isReady || recordFigures });
+    transferMutation.mutate({ nextStageDefinitionId: stageDefinitionId, recordFigures: isReady || recordFigures, machineId, productionShiftId });
   };
 
   const resumeLines = messages?.find((m) => m.id === resumeMessageId)?.lines ?? [];
@@ -762,6 +778,25 @@ function StageFlowPanel({ order }: { order: ProductionOrder }) {
               )}
             </div>
           )}
+
+          <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label={t("prodResources.currentStageMachine")}>
+              <Select value={machineId} onChange={(event) => setMachineId(event.target.value)}>
+                <option value="">{t("prodResources.notRecorded")}</option>
+                {(availableMachines ?? []).map((machine) => (
+                  <option key={machine.id} value={machine.id}>{machine.code} — {machine.name}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={t("prodResources.currentStageShift")}>
+              <Select value={productionShiftId} onChange={(event) => setProductionShiftId(event.target.value)}>
+                <option value="">{t("prodResources.notRecorded")}</option>
+                {(activeShifts ?? []).map((shift) => (
+                  <option key={shift.id} value={shift.id}>{shift.code} — {shift.name}</option>
+                ))}
+              </Select>
+            </Field>
+          </div>
 
           {/* The operations the job can move to - ONE checkbox each, the dynamic stage list unchanged.
               Ticking one MOVES the order there immediately and saves the move: that IS the transfer, and
