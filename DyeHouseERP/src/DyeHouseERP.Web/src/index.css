@@ -48,19 +48,19 @@
     --line-strong: #dbe2ee;
 
     /* -- brand: the dashboard's vibrant blue -------------------------------
-       #2b5cff is the accent the reference design uses for the active menu
+       #6553f5 is the accent the reference design uses for the active menu
        item, the primary button and every key figure. White on it is 5.1:1 and
        it is 5.1:1 on white, so it is usable as both a fill and as text. */
-    --brand-50: #eef3ff;
-    --brand-100: #dee8ff;
-    --brand-200: #c2d4ff;
-    --brand-300: #97b3ff;
-    --brand-400: #6b8dff;
-    --brand-500: #4674ff;
-    --brand-600: #2b5cff;
-    --brand-700: #1f47e0;
-    --brand-800: #1c3ab5;
-    --brand-900: #1b348f;
+    --brand-50: #f0edff;
+    --brand-100: #e2ddff;
+    --brand-200: #c9c0ff;
+    --brand-300: #a99bff;
+    --brand-400: #8b7bff;
+    --brand-500: #7462ff;
+    --brand-600: #6553f5;
+    --brand-700: #5140d8;
+    --brand-800: #4030b5;
+    --brand-900: #32258f;
 
     /* -- status -----------------------------------------------------------
        Pastel fill + dark ink pairs, exactly the badge treatment in the
@@ -94,7 +94,7 @@
     --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 6px 20px -14px rgb(15 23 42 / 0.12);
     --shadow-pop: 0 18px 40px -18px rgb(15 23 42 / 0.28), 0 4px 12px -6px rgb(15 23 42 / 0.1);
     /* The blue glow under the primary button and the active menu item. */
-    --shadow-primary: 0 10px 22px -12px rgb(43 92 255 / 0.75);
+    --shadow-primary: 0 10px 22px -12px rgb(101 83 245 / 0.75);
 
     /* -- dashboard tile strip -------------------------------------------------
        The accent of each quick-stat slot: a pastel fill and a dark ink for the
@@ -103,8 +103,8 @@
        four accents can be reused on any module's summary strip. */
     --tile-1-soft: #e7f7f0;
     --tile-1-ink: #0d7a52;
-    --tile-2-soft: #eef3ff;
-    --tile-2-ink: #2b5cff;
+    --tile-2-soft: #f0edff;
+    --tile-2-ink: #6553f5;
     --tile-3-soft: #fdecec;
     --tile-3-ink: #b02525;
     --tile-4-soft: #fdf4e4;
@@ -139,16 +139,16 @@
     --ink-inverse-rgb: 255 255 255;
     --line-rgb: 234 238 246;
     --line-strong-rgb: 219 226 238;
-    --brand-50-rgb: 238 243 255;
-    --brand-100-rgb: 222 232 255;
-    --brand-200-rgb: 194 212 255;
-    --brand-300-rgb: 151 179 255;
-    --brand-400-rgb: 107 141 255;
-    --brand-500-rgb: 70 116 255;
-    --brand-600-rgb: 43 92 255;
-    --brand-700-rgb: 31 71 224;
-    --brand-800-rgb: 28 58 181;
-    --brand-900-rgb: 27 52 143;
+    --brand-50-rgb: 240 237 255;
+    --brand-100-rgb: 226 221 255;
+    --brand-200-rgb: 221 215 255;
+    --brand-300-rgb: 169 155 255;
+    --brand-400-rgb: 139 123 255;
+    --brand-500-rgb: 116 98 255;
+    --brand-600-rgb: 101 83 245;
+    --brand-700-rgb: 81 64 216;
+    --brand-800-rgb: 64 48 181;
+    --brand-900-rgb: 50 37 143;
     --success-rgb: 18 160 106;
     --success-soft-rgb: 231 247 240;
     --success-ink-rgb: 13 122 82;
@@ -182,16 +182,16 @@
     /* Brand steps are lightened in dark mode so they keep their contrast
        against #171e2e instead of going muddy. brand-600 stays the solid fill
        (white on it is 4.7:1). */
-    --brand-50: #101838;
-    --brand-100: #16214a;
-    --brand-200: #1d2e6b;
-    --brand-300: #24409f;
-    --brand-400: #2d50d6;
-    --brand-500: #5b82ff;
-    --brand-600: #3b64ff;
-    --brand-700: #6b8dff;
-    --brand-800: #9ab7ff;
-    --brand-900: #c2d4ff;
+    --brand-50: #181438;
+    --brand-100: #211b54;
+    --brand-200: #30256f;
+    --brand-300: #43349a;
+    --brand-400: #5c4be0;
+    --brand-500: #a99bff;
+    --brand-600: #7462ff;
+    --brand-700: #8b7bff;
+    --brand-800: #c4bcff;
+    --brand-900: #c9c0ff;
 
     --success: #34d399;
     --success-soft: #0b2f24;
@@ -218,7 +218,7 @@
     --tile-1-soft: #0c3428;
     --tile-1-ink: #6ee7b7;
     --tile-2-soft: #14265c;
-    --tile-2-ink: #9ab7ff;
+    --tile-2-ink: #c4bcff;
     --tile-3-soft: #3a1618;
     --tile-3-ink: #fca5a5;
     --tile-4-soft: #38280b;
@@ -234,16 +234,16 @@
     --ink-inverse-rgb: 15 23 42;
     --line-rgb: 35 44 64;
     --line-strong-rgb: 51 64 92;
-    --brand-50-rgb: 16 24 56;
-    --brand-100-rgb: 22 33 74;
-    --brand-200-rgb: 29 46 107;
-    --brand-300-rgb: 36 64 159;
-    --brand-400-rgb: 45 80 214;
-    --brand-500-rgb: 91 130 255;
-    --brand-600-rgb: 59 100 255;
-    --brand-700-rgb: 107 141 255;
-    --brand-800-rgb: 154 183 255;
-    --brand-900-rgb: 194 212 255;
+    --brand-50-rgb: 24 20 56;
+    --brand-100-rgb: 33 27 84;
+    --brand-200-rgb: 48 37 111;
+    --brand-300-rgb: 67 52 154;
+    --brand-400-rgb: 92 75 224;
+    --brand-500-rgb: 169 155 255;
+    --brand-600-rgb: 116 98 255;
+    --brand-700-rgb: 139 123 255;
+    --brand-800-rgb: 196 188 255;
+    --brand-900-rgb: 221 215 255;
     --success-rgb: 52 211 153;
     --success-soft-rgb: 11 47 36;
     --success-ink-rgb: 110 231 183;
@@ -780,6 +780,52 @@
   .nav-sub-rail-active {
     @apply bg-brand-300;
   }
+
+  /* Dark, fixed navigation rail from the SmartDying reference. The content
+     canvas remains light; only the shell rail gets its own surface tokens. */
+  .app-sidebar {
+    --surface: #15152f;
+    --surface-sunken: #101026;
+    --surface-raised: #1c1c3d;
+    --surface-overlay: #202044;
+    --ink: #f5f3ff;
+    --ink-muted: #c0bddc;
+    --ink-subtle: #8f8bad;
+    --line: #29294d;
+    --line-strong: #3a3963;
+    --brand-50: #28234f;
+    --brand-100: #342d67;
+    --brand-600: #7462ff;
+    --brand-700: #8b7bff;
+    --brand-900: #c4bcff;
+    color: #f5f3ff;
+  }
+  .app-sidebar .nav-group-toggle { color: #c0bddc; }
+  .app-sidebar .nav-group-toggle:hover {
+    background: rgb(255 255 255 / 0.06);
+    color: #ffffff;
+  }
+  .app-sidebar .nav-sub-link { color: #aaa7ca; }
+  .app-sidebar .nav-sub-link:hover {
+    background: rgb(255 255 255 / 0.07);
+    color: #ffffff;
+  }
+  .app-sidebar .nav-sub-link-active {
+    background: rgb(116 98 255 / 0.22);
+    color: #d9d4ff;
+  }
+  .app-sidebar .nav-sub-rail { background: #34335b; }
+  .app-sidebar .nav-sub-rail-active { background: #9a8cff; }
+  .app-sidebar .nav-link-active {
+    background: #6d5af5;
+    box-shadow: none;
+    color: #ffffff;
+  }
+  .app-sidebar .nav-link-active:hover {
+    background: #6d5af5;
+    color: #ffffff;
+  }
+
 }
 
 /* ===========================================================================

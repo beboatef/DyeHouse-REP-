@@ -32,12 +32,8 @@ const RawExternalReleasesPage = lazy(() => import("@/pages/RawExternalReleasesPa
 const CustomerTransfersPage = lazy(() => import("@/pages/CustomerTransfersPage"));
 const StockAdjustmentsPage = lazy(() => import("@/pages/StockAdjustmentsPage"));
 const SeparatesPage = lazy(() => import("@/pages/SeparatesPage"));
-const MaterialsPage = lazy(() => import("@/pages/MaterialsPage"));
 const ReadyGoodsPage = lazy(() => import("@/pages/ReadyGoodsPage"));
 const DeliveriesPage = lazy(() => import("@/pages/DeliveriesPage"));
-const InvoicesPage = lazy(() => import("@/pages/InvoicesPage"));
-const TreasuryPage = lazy(() => import("@/pages/TreasuryPage"));
-const ChecksPage = lazy(() => import("@/pages/ChecksPage"));
 const FormationRequestsPage = lazy(() => import("@/pages/FormationRequestsPage"));
 const FormationRequestDetailPage = lazy(() => import("@/pages/FormationRequestDetailPage"));
 const FormationSpecificationsPage = lazy(() => import("@/pages/FormationSpecificationsPage"));
@@ -46,7 +42,6 @@ const UsersPage = lazy(() => import("@/pages/UsersPage"));
 const ReportsPage = lazy(() => import("@/pages/ReportsPage"));
 const AuditLogPage = lazy(() => import("@/pages/AuditLogPage"));
 const SettingsPage = lazy(() => import("@/pages/SettingsPage"));
-const InvoicePrintPage = lazy(() => import("@/pages/print/InvoicePrintPage"));
 const DeliveryPrintPage = lazy(() => import("@/pages/print/DeliveryPrintPage"));
 const DeliveryStatementPrintPage = lazy(() => import("@/pages/print/DeliveryStatementPrintPage"));
 const ProductionOrderPrintPage = lazy(() => import("@/pages/print/ProductionOrderPrintPage"));
@@ -54,17 +49,9 @@ const RawMessagePrintPage = lazy(() => import("@/pages/print/RawMessagePrintPage
 const StockTraceabilityPrintPage = lazy(() => import("@/pages/print/StockTraceabilityPrintPage"));
 const ScanViewPage = lazy(() => import("@/pages/scan/ScanViewPage"));
 const ReportBuilderPage = lazy(() => import("@/pages/ReportBuilderPage"));
-const PeriodClosingPage = lazy(() => import("@/pages/PeriodClosingPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
-const PurchasesPage = lazy(() => import("@/pages/PurchasesPage"));
-const PayrollPage = lazy(() => import("@/pages/PayrollPage"));
-const HrPage = lazy(() => import("@/pages/HrPage"));
 const ApprovalCenterPage = lazy(() => import("@/pages/ApprovalCenterPage"));
-const SuppliesPage = lazy(() => import("@/pages/SuppliesPage"));
-const MaterialSalesPage = lazy(() => import("@/pages/MaterialSalesPage"));
-const PurchaseUnitsPage = lazy(() => import("@/pages/PurchaseUnitsPage"));
 const CustomerReturnsPage = lazy(() => import("@/pages/CustomerReturnsPage"));
-const PriceListsPage = lazy(() => import("@/pages/PriceListsPage"));
 
 export default function App() {
   // A navigation is the user's own retry: change the key and the boundary clears itself.
@@ -98,27 +85,15 @@ export default function App() {
           <Route path="/customer-transfers" element={<CustomerTransfersPage />} />
           <Route path="/stock-adjustments" element={<StockAdjustmentsPage />} />
           <Route path="/customer-returns" element={<CustomerReturnsPage />} />
-          <Route path="/purchase-units" element={<PurchaseUnitsPage />} />
-          {/* Actual cost list + customer service price list (spec sections 34 + 36). */}
-          <Route path="/price-lists" element={<PriceListsPage />} />
           <Route path="/separates" element={<SeparatesPage />} />
-          <Route path="/materials" element={<MaterialsPage />} />
           <Route path="/ready-goods" element={<ReadyGoodsPage />} />
           <Route path="/deliveries" element={<DeliveriesPage />} />
-          <Route path="/invoices" element={<InvoicesPage />} />
-          <Route path="/treasury" element={<TreasuryPage />} />
-          <Route path="/checks" element={<ChecksPage />} />
           <Route path="/formation-requests" element={<FormationRequestsPage />} />
           <Route path="/formation-requests/:id" element={<FormationRequestDetailPage />} />
           <Route path="/formation-specifications" element={<FormationSpecificationsPage />} />
-          <Route path="/purchases" element={<PurchasesPage />} />
-          <Route path="/payroll" element={<PayrollPage />} />
-          <Route path="/hr" element={<HrPage />} />
           <Route path="/approvals" element={<ApprovalCenterPage />} />
           {/* Operating supplies and material sales live under Materials & supplies
               (spec sections 26 + 27) - they are factory-owned stock, not custodies. */}
-          <Route path="/supplies" element={<SuppliesPage />} />
-          <Route path="/material-sales" element={<MaterialSalesPage />} />
           <Route path="/production-floor" element={<ProductionFloorPage />} />
           <Route path="/production-stages" element={<ProductionStagesPage />} />
           <Route path="/production-orders" element={<ProductionOrdersPage />} />
@@ -128,14 +103,10 @@ export default function App() {
           <Route path="/audit-log" element={<AuditLogPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/reports/builder" element={<ReportBuilderPage />} />
-          <Route path="/period-closing" element={<PeriodClosingPage />} />
           </Route>
 
           {/* Full-page routes: no sidebar, so printing only includes the document itself */}
-          <Route path="/print/invoice/:id" element={<InvoicePrintPage />} />
           <Route path="/print/delivery/:id" element={<DeliveryPrintPage />} />
-          {/* The delivery STATEMENT (بيان تسليم) - the production accounting per delivered line,
-              with configurable columns (spec section 31). */}
           <Route path="/print/delivery-statement/:id" element={<DeliveryStatementPrintPage />} />
           <Route path="/print/production-order/:id" element={<ProductionOrderPrintPage />} />
           <Route path="/print/raw-message/:id" element={<RawMessagePrintPage />} />

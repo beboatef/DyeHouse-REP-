@@ -48,7 +48,6 @@ const navGroups: NavGroup[] = [
       { to: "/suppliers", labelKey: "nav.suppliers", icon: <Handshake size={16} /> },
       { to: "/items", labelKey: "nav.items", icon: <Package size={16} /> },
       { to: "/warehouses", labelKey: "nav.warehouses", icon: <Warehouse size={16} /> },
-      { to: "/purchase-units", labelKey: "nav.purchaseUnits", icon: <Ruler size={16} /> },
       { to: "/production-stages", labelKey: "nav.productionStages", icon: <Layers3 size={16} /> }
     ]
   },
@@ -56,17 +55,11 @@ const navGroups: NavGroup[] = [
     titleKey: "nav.group.warehouse",
     icon: <Warehouse size={18} />,
     items: [
-      // ONE warehouse entry: the warehouse itself is chosen from a dropdown INSIDE the page, not from
-      // a sidebar link per warehouse. Keeping four links here was how the module kept behaving like
-      // four separate screens over one combined view.
       { to: "/warehouse", labelKey: "nav.warehouseHub", icon: <Warehouse size={16} /> },
-      { to: "/supplies", labelKey: "nav.supplies", icon: <LifeBuoy size={16} /> },
-      // المنفصلات sits with the warehouses: a separate is MATERIAL HELD ON SITE, tracked by the
-      // warehouse register (it is reprocessed into a new job or scrapped), not a production stage -
-      // and the register is where the floor looks for the material it set aside.
-      { to: "/separates", labelKey: "nav.separates", icon: <GitBranch size={16} /> },
-      // Customer returns are a raw-material receipt (spec section 32), so they sit
-      // with the warehouse module rather than with deliveries.
+      { to: "/raw-messages", labelKey: "nav.rawMessages", icon: <Package size={16} /> },
+      { to: "/raw-external-releases", labelKey: "nav.externalProcessing", icon: <Truck size={16} /> },
+      { to: "/customer-transfers", labelKey: "nav.customerTransfers", icon: <Handshake size={16} /> },
+      { to: "/stock-adjustments", labelKey: "nav.stockAdjustments", icon: <ClipboardList size={16} /> },
       { to: "/customer-returns", labelKey: "nav.customerReturns", icon: <PackageOpen size={16} /> }
     ]
   },
@@ -83,33 +76,14 @@ const navGroups: NavGroup[] = [
     icon: <Factory size={18} />,
     items: [
       { to: "/production-orders", labelKey: "nav.jobOrders", icon: <ClipboardList size={16} /> },
-      { to: "/ready-goods", labelKey: "nav.readyGoods", icon: <PackageCheck size={16} /> }
-    ]
-  },
-
-  {
-    titleKey: "nav.group.finance",
-    icon: <Wallet size={18} />,
-    items: [
-      { to: "/deliveries", labelKey: "nav.delivery", icon: <Truck size={16} /> },
-      { to: "/invoices", labelKey: "nav.invoices", icon: <Receipt size={16} /> },
-      { to: "/treasury", labelKey: "nav.treasury", icon: <Wallet size={16} /> },
-      { to: "/checks", labelKey: "nav.checks", icon: <BadgeDollarSign size={16} /> },
-      { to: "/material-sales", labelKey: "nav.materialSales", icon: <BadgeDollarSign size={16} /> },
-      // The two commercial lists: what each stage costs US, and what the customer
-      // is charged (spec sections 34 + 36).
-      { to: "/price-lists", labelKey: "nav.priceLists", icon: <Tags size={16} /> }
+      { to: "/ready-goods", labelKey: "nav.readyGoods", icon: <PackageCheck size={16} /> },
+      { to: "/separates", labelKey: "nav.separates", icon: <GitBranch size={16} /> }
     ]
   },
   {
-    titleKey: "nav.group.purchases",
-    icon: <ShoppingCart size={18} />,
-    items: [{ to: "/purchases", labelKey: "nav.purchases", icon: <ShoppingCart size={16} /> }]
-  },
-  {
-    titleKey: "nav.group.hr",
-    icon: <Banknote size={18} />,
-    items: [{ to: "/payroll", labelKey: "nav.payroll", icon: <Banknote size={16} /> }]
+    titleKey: "nav.group.delivery",
+    icon: <Truck size={18} />,
+    items: [{ to: "/deliveries", labelKey: "nav.delivery", icon: <Truck size={16} /> }]
   },
   {
     titleKey: "nav.group.reports",
@@ -117,8 +91,7 @@ const navGroups: NavGroup[] = [
     items: [
       { to: "/reports", labelKey: "nav.reports", icon: <FileBarChart size={16} /> },
       { to: "/reports/builder", labelKey: "nav.reportBuilder", icon: <FileBarChart size={16} /> },
-      { to: "/audit-log", labelKey: "nav.auditLog", icon: <ScrollText size={16} /> },
-      { to: "/period-closing", labelKey: "nav.periodClosing", icon: <ShieldCheck size={16} /> }
+      { to: "/audit-log", labelKey: "nav.auditLog", icon: <ScrollText size={16} /> }
     ]
   },
   {
@@ -439,7 +412,7 @@ export default function Layout() {
     <div className="flex h-screen w-full overflow-hidden bg-surface-sunken">
       {/* ---------- Desktop sidebar (persistent) ---------- */}
       <aside
-        className={`no-print hidden shrink-0 flex-col border-e border-line bg-surface transition-[width] duration-200 lg:flex ${
+        className={`no-print app-sidebar hidden shrink-0 flex-col border-e border-line bg-surface transition-[width] duration-200 lg:flex ${
           collapsed ? "w-[76px]" : "w-[272px]"
         }`}
       >
@@ -457,7 +430,7 @@ export default function Layout() {
             aria-label={t("app.close", "Close")}
           />
           <aside
-            className="absolute inset-y-0 start-0 flex w-[272px] animate-drawer-in flex-col border-e border-line bg-surface shadow-pop"
+            className="absolute inset-y-0 start-0 app-sidebar flex w-[272px] animate-drawer-in flex-col border-e border-line bg-surface shadow-pop"
             style={{ ["--slide-from" as string]: isRtl ? "100%" : "-100%" }}
             role="dialog"
             aria-modal="true"
