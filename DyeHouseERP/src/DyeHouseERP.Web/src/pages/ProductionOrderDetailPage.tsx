@@ -4,9 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ProductionOrdersApi, RawMessagesApi, ProductionStagesApi, type ProductionOrder, type ProductionPriority, type JobOrderType } from "@/api/client";
 
 import { ProductionOrdersExports } from "@/api/exports";
-import { PageHeader, Card, Button, Input, Select, Field, Badge, TableStateRow, errorMessage } from "@/components/ui";
+import { PageHeader, Card, Button, Input, Select, Field, Badge, errorMessage } from "@/components/ui";
 import StageRow from "@/pages/StageRow";
-import { Percent } from "lucide-react";
 import AttachmentsPanel from "@/components/AttachmentsPanel";
 import { useI18n } from "@/i18n";
 

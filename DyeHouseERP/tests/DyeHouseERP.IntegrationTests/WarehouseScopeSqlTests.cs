@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using DyeHouseERP.API.Controllers;
 using DyeHouseERP.Domain.Enums;
+using DyeHouseERP.Domain.Entities;
 using FluentAssertions;
 using Xunit;
 
