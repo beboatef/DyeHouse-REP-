@@ -667,6 +667,59 @@ export const ProductionStagesApi = {
     api.post<ProductionStageDefinition>(`/production-stages/${id}/active`, { isActive }).then((r) => r.data)
 };
 
+
+// ---------------- Production Resources: machines and execution shifts ----------------
+
+export interface Machine {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  notes: string | null;
+  stageDefinitionIds: string[];
+  stageNames: string[];
+  createdAtUtc: string;
+  createdBy: string;
+  modifiedAtUtc: string | null;
+  modifiedBy: string | null;
+}
+
+export interface ProductionShift {
+  id: string;
+  code: string;
+  name: string;
+  sequence: number;
+  isActive: boolean;
+  createdAtUtc: string;
+  createdBy: string;
+  modifiedAtUtc: string | null;
+  modifiedBy: string | null;
+}
+
+export const MachinesApi = {
+  list: (params?: { activeOnly?: boolean; stageDefinitionId?: string }) =>
+    api.get<Machine[]>("/machines", { params }).then((r) => r.data),
+  create: (body: { code: string; name: string; notes?: string; stageDefinitionIds?: string[] }) =>
+    api.post<Machine>("/machines", body).then((r) => r.data),
+  update: (id: string, body: { name: string; notes?: string | null }) =>
+    api.put<Machine>(`/machines/${id}`, body).then((r) => r.data),
+  setActive: (id: string, isActive: boolean) =>
+    api.post<Machine>(`/machines/${id}/activation`, { isActive }).then((r) => r.data),
+  setStages: (id: string, stageDefinitionIds: string[]) =>
+    api.put<Machine>(`/machines/${id}/stages`, { stageDefinitionIds }).then((r) => r.data)
+};
+
+export const ProductionShiftsApi = {
+  list: (params?: { activeOnly?: boolean }) =>
+    api.get<ProductionShift[]>("/production-shifts", { params }).then((r) => r.data),
+  create: (body: { code: string; name: string; sequence: number }) =>
+    api.post<ProductionShift>("/production-shifts", body).then((r) => r.data),
+  update: (id: string, body: { name: string; sequence: number }) =>
+    api.put<ProductionShift>(`/production-shifts/${id}`, body).then((r) => r.data),
+  setActive: (id: string, isActive: boolean) =>
+    api.post<ProductionShift>(`/production-shifts/${id}/activation`, { isActive }).then((r) => r.data)
+};
+
 // ---------------- Production Orders ----------------
 
 export type ProductionOrderStatus = "Draft" | "RawAllocated" | "InProduction" | "Paused" | "Completed" | "Cancelled";
