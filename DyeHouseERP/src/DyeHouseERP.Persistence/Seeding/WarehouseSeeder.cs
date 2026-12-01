@@ -10,7 +10,7 @@ namespace DyeHouseERP.Persistence.Seeding;
 ///
 /// Safe to run on every startup: only inserts a default warehouse when a
 /// warehouse with that code does not already exist, so renaming, deactivating
-/// or restructuring warehouses in the admin screen is never overwritten.
+/// or deactivating the two fabric warehouses is never overwritten.
 /// </summary>
 public static class WarehouseSeeder
 {

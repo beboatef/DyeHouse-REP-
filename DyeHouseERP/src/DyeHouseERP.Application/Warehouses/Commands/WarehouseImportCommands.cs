@@ -120,10 +120,10 @@ internal static class WarehouseImportValidator
             if (string.IsNullOrWhiteSpace(name)) row.Errors.Add("Name is required.");
 
             if (string.IsNullOrWhiteSpace(kind))
-                row.Errors.Add("Kind is required (RawMaterial, Materials, ReadyGoods or OperatingSupplies).");
+                row.Errors.Add("Kind is required (RawMaterial or ReadyGoods).");
             else if (!Enum.TryParse<WarehouseKind>(kind, ignoreCase: true, out var parsedKind)
                 || !Enum.IsDefined(typeof(WarehouseKind), parsedKind))
-                row.Errors.Add($"Kind '{kind}' is not valid. Allowed kinds are RawMaterial, ReadyGoods, Materials and OperatingSupplies.");
+                row.Errors.Add($"Kind '{kind}' is not valid. Allowed kinds are RawMaterial and ReadyGoods.");
             else if (parsedKind != WarehouseKind.RawMaterial && parsedKind != WarehouseKind.ReadyGoods)
                 row.Errors.Add("Only RawMaterial and ReadyGoods warehouses are available in this system.");
 

@@ -11,9 +11,9 @@ using Microsoft.EntityFrameworkCore;
 namespace DyeHouseERP.Application.Warehouses.Commands;
 
 /// <summary>
-/// Creates a warehouse (spec section 15). Warehouses are master data, never a fixed
-/// list: an administrator adds as many, of whatever kind, as the factory needs - and
-/// every document that lets the user pick a warehouse reads this table.
+/// Creates a fabric warehouse. The application exposes only the raw-fabric and
+/// ready-fabric warehouse roles; materials, chemicals, supplies and spare parts
+/// are outside the current system scope.
 /// </summary>
 public record CreateWarehouseCommand(string Code, string Name, WarehouseKind Kind) : IRequest<WarehouseMasterDto>;
 

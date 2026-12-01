@@ -16,11 +16,9 @@ using Xunit;
 namespace DyeHouseERP.UnitTests;
 
 /// <summary>
-/// Warehouse master data is DYNAMIC (spec section 15): an administrator creates, renames,
-/// and deactivates warehouses at runtime, with no code change and no fixed
-/// list anywhere. These are handler-level tests against a real DbContext, because the
-/// list/search filtering and the "deactivation is a flag, never a removal" rule are both
-/// decided in the application and persistence layers.
+/// Warehouse master data is restricted to raw-fabric and ready-fabric roles.
+/// These handler-level tests cover the two supported roles, rejection of out-of-scope
+/// warehouse kinds, searching, renaming and deactivation.
 /// </summary>
 public class WarehouseMasterDataTests
 {
