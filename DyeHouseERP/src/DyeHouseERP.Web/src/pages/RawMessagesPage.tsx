@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CustomersApi, ItemsApi, RawMessagesApi, WarehousesApi } from "@/api/client";
 import type { RawMessage } from "@/api/client";
-import { PageHeader, Card, Button, Input, Select, Badge } from "@/components/ui";
+import { PageHeader, Card, Button, Input, Select, Badge, SearchInput } from "@/components/ui";
 import { ExportButtons } from "@/components/ExportButtons";
 import { RawMessagesExports } from "@/api/exports";
 import { useI18n } from "@/i18n";
@@ -45,6 +45,7 @@ export default function RawMessagesPage() {
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
 
   // Idempotency token for the receiving confirmation (spec section 5): re-sending the SAME
   // token returns the receipt that was already posted instead of writing the physical
@@ -70,6 +71,13 @@ export default function RawMessagesPage() {
   const { data: items } = useQuery({ queryKey: ["items", "active"], queryFn: () => ItemsApi.list({ activeOnly: true }) });
   const { data: warehouses } = useQuery({ queryKey: ["warehouses", "raw"], queryFn: () => WarehousesApi.list({ kind: "RawMaterial" }) });
   const { data: messages, isLoading } = useQuery({ queryKey: ["raw-messages"], queryFn: () => RawMessagesApi.list() });
+
+  const searchTerm = search.trim().toLocaleLowerCase();
+  const visibleMessages = (messages ?? []).filter((message) => {
+    if (!searchTerm) return true;
+    return [message.messageNumber, message.customerCode, message.customerName, message.warehouseName]
+      .some((value) => value?.toLocaleLowerCase().includes(searchTerm));
+  });
 
   const createMutation = useMutation({
     mutationFn: RawMessagesApi.create,
@@ -295,12 +303,25 @@ export default function RawMessagesPage() {
         </Card>
       )}
 
-      <div className="space-y-4">
-        {isLoading && <Card className="card-pad text-center text-ink-subtle">{t("common.loading")}</Card>}
-        {!isLoading && messages?.length === 0 && <Card className="card-pad text-center text-ink-subtle">{t("raw.empty")}</Card>}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <SearchInput
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t("common.searchPlaceholder")}
+          aria-label={t("common.search")}
+          className="w-full sm:w-80"
+        />
+        <Badge tone="gray">{visibleMessages.length}</Badge>
+      </div>
 
-        {messages?.map((m) => (
-          <Card key={m.id} className="p-5">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="space-y-4">
+          {isLoading && <Card className="card-pad text-center text-ink-subtle">{t("common.loading")}</Card>}
+          {!isLoading && visibleMessages.length === 0 && <Card className="card-pad text-center text-ink-subtle">{t("raw.empty")}</Card>}
+
+          {visibleMessages.map((m) => (
+            <div key={m.id} id={`message-${m.id}`}>
+              <Card className="p-5">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
               <div>
                 <span className="font-bold text-lg ltr-nums">{m.messageNumber}</span>
@@ -473,8 +494,40 @@ export default function RawMessagesPage() {
                 </div>
               </div>
             )}
+              </Card>
+            </div>
+          ))}
+        </div>
+
+        <aside className="sticky top-20 hidden xl:block">
+          <Card className="card-pad">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="card-title">{t("raw.recentMessages")}</h2>
+              <Badge tone="gray">{Math.min(visibleMessages.length, 8)}</Badge>
+            </div>
+            <div className="space-y-2">
+              {visibleMessages.slice(0, 8).map((message) => (
+                <a
+                  key={message.id}
+                  href={`#message-${message.id}`}
+                  className="block rounded-xl border border-line p-3 transition-colors hover:border-brand-300 hover:bg-brand-50"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-sm ltr-nums">{message.messageNumber}</span>
+                    <span className="text-2xs text-ink-subtle ltr-nums">
+                      {new Date(message.receiptDate).toLocaleDateString("en-GB")}
+                    </span>
+                  </div>
+                  <div className="mt-1 truncate text-xs text-ink-muted">{message.customerName}</div>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <span className="text-2xs text-ink-subtle">{message.lines.length} {t("raw.lines")}</span>
+                    <Badge tone={message.status === "Cancelled" ? "red" : "gray"}>{message.status}</Badge>
+                  </div>
+                </a>
+              ))}
+            </div>
           </Card>
-        ))}
+        </aside>
       </div>
     </>
   );

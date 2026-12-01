@@ -374,6 +374,7 @@ const ar: Record<string, string> = {
 
   // ---------------- raw material receipts / messages ----------------
   "raw.title": "استلام الخام / الرسائل",
+  "raw.recentMessages": "أحدث الرسائل",
   "raw.subtitle": "كل رسالة تحصل على رقم تسلسلي تلقائي وتُعد المرجع الأساسي للتتبع الكامل حتى التسليم والفاتورة",
   "raw.new": "+ رسالة استلام جديدة",
   "raw.lines": "بنود الرسالة",
@@ -1536,6 +1537,7 @@ const en: Record<string, string> = {
   "suppliers.new": "+ New supplier",
 
   "raw.title": "Raw material receipts",
+  "raw.recentMessages": "Recent receipts",
   "raw.subtitle": "Every receipt gets an automatic document number and is the primary traceability reference all the way to delivery and invoice",
   "raw.new": "+ New raw receipt",
   "raw.lines": "Receipt lines",
