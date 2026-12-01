@@ -79,7 +79,9 @@ export default function WarehousesPage() {
   });
 
   /** A kind the catalogue does not know (data written by another client) falls back to its raw value. */
-  const visibleWarehouses = (warehouses ?? []).filter((w) => w.kind === "RawMaterial" || w.kind === "ReadyGoods");\n\n  const kindLabel = (k: string) => {
+  const visibleWarehouses = (warehouses ?? []).filter((w) => w.kind === "RawMaterial" || w.kind === "ReadyGoods");
+
+  const kindLabel = (k: string) => {
     const known = kinds.find((x) => x.value === k);
     return known ? t(known.labelKey) : k;
   };

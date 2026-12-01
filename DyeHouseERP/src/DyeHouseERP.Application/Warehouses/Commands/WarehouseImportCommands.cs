@@ -8,7 +8,7 @@ namespace DyeHouseERP.Application.Warehouses.Commands;
 
 /// <summary>
 /// Excel import for the Warehouse master (spec sections 15 + 38).
-/// Columns: Code, Name, Kind (RawMaterial / Materials / ReadyGoods / OperatingSupplies).
+/// Columns: Code, Name, Kind (RawMaterial / ReadyGoods for the current fabric-only scope).
 ///
 /// Existing warehouse codes are ALWAYS skipped here, even for a user with full
 /// rights: changing a warehouse's Kind would silently reinterpret every
@@ -155,6 +155,6 @@ public static class WarehouseImportTemplate
     public static List<object?[]> SampleRows() => new()
     {
         new object?[] { "WH-RAW-2", "مخزن الخام ٢", "RawMaterial" },
-        new object?[] { "WH-MAT-2", "مخزن المواد ٢", "Materials" }
+        new object?[] { "WH-RDY-2", "مخزن الجاهز ٢", "ReadyGoods" }
     };
 }

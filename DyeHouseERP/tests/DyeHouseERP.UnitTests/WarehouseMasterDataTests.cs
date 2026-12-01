@@ -186,14 +186,14 @@ public class WarehouseMasterDataTests
     }
 
     [Fact]
-    public async Task FreshWarehouseSeed_CreatesOnlyTheFourApprovedWarehouseKinds()
+    public async Task FreshWarehouseSeed_CreatesOnlyTheTwoFabricWarehouseKinds()
     {
         using var db = NewDb();
 
         await WarehouseSeeder.SeedAsync(db, CancellationToken.None);
 
         var warehouses = await db.Warehouses.AsNoTracking().OrderBy(w => w.Code).ToListAsync();
-        warehouses.Select(w => w.Code).Should().BeEquivalentTo(new[] { "WH-RAW", "WH-RDY", "WH-MAT", "WH-SUP" });
+        warehouses.Select(w => w.Code).Should().BeEquivalentTo(new[] { "WH-RAW", "WH-RDY" });
         warehouses.Should().NotContain(w => w.Kind == WarehouseKind.ProductionWip);
     }
 

@@ -4,13 +4,9 @@ using Microsoft.EntityFrameworkCore;
 namespace DyeHouseERP.Persistence.Seeding;
 
 /// <summary>
-/// Seeds the default warehouse structure required by spec section 15, so a
-/// fresh install is usable without the admin having to hand-create the four
-/// approved stores first:
-///   1. Raw Material Warehouse   (customer-owned raw material, as received)
-///   2. Ready Goods              (finished, customer-owned, awaiting delivery)
-///   3. Materials / Chemicals    (factory-owned chemicals and dyes)
-///   4. Operating Supplies       (factory-owned spare parts / packaging / consumables)
+/// Seeds the two fabric warehouses in the current system scope:
+///   1. Raw Material Warehouse (customer-owned raw fabric, as received)
+///   2. Ready Goods (finished customer-owned fabric, awaiting delivery)
 ///
 /// Safe to run on every startup: only inserts a default warehouse when a
 /// warehouse with that code does not already exist, so renaming, deactivating
@@ -20,10 +16,8 @@ public static class WarehouseSeeder
 {
     private static readonly (string Code, string Name, WarehouseKind Kind)[] Defaults =
     {
-        ("WH-RAW",  "مخزن الخام",              WarehouseKind.RawMaterial),
-        ("WH-RDY",  "المخزون الجاهز",          WarehouseKind.ReadyGoods),
-        ("WH-MAT",  "المواد والكيماويات",      WarehouseKind.Materials),
-        ("WH-SUP",  "مستلزمات التشغيل",        WarehouseKind.OperatingSupplies)
+        ("WH-RAW",  "مخزن الخام",       WarehouseKind.RawMaterial),
+        ("WH-RDY",  "مخزن القماش الجاهز", WarehouseKind.ReadyGoods)
     };
 
     public static async Task SeedAsync(ApplicationDbContext context, CancellationToken cancellationToken = default)
