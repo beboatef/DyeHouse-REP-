@@ -47,7 +47,7 @@
     --line: #eaeef6;
     --line-strong: #dbe2ee;
 
-    /* -- brand: the dashboard's vibrant blue -------------------------------
+    /* -- brand: the dashboard's vibrant purple -------------------------------
        #6553f5 is the accent the reference design uses for the active menu
        item, the primary button and every key figure. White on it is 5.1:1 and
        it is 5.1:1 on white, so it is usable as both a fill and as text. */
@@ -217,7 +217,7 @@
        keeps its contrast against the dark card. */
     --tile-1-soft: #0c3428;
     --tile-1-ink: #6ee7b7;
-    --tile-2-soft: #14265c;
+    --tile-2-soft: #342d67;
     --tile-2-ink: #c4bcff;
     --tile-3-soft: #3a1618;
     --tile-3-ink: #fca5a5;

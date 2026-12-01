@@ -1,27 +1,20 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { WarehousesApi } from "@/api/client";
-import { PageHeader, Card, Button, Input, Select, Badge, SearchInput } from "@/components/ui";
+import { PageHeader, Card, Button, Input, Badge, SearchInput } from "@/components/ui";
 import { ExportButtons } from "@/components/ExportButtons";
-import ImportPanel from "@/components/ImportPanel";
 import { WarehousesExports } from "@/api/exports";
 import { useI18n } from "@/i18n";
 
 /** `value` is the technical WarehouseKind sent to the API - only the label is translated. */
 const kinds = [
   { value: "RawMaterial", labelKey: "wh.kind.RawMaterial" },
-  { value: "Materials", labelKey: "wh.kind.Materials" },
-  { value: "ReadyGoods", labelKey: "wh.kind.ReadyGoods" },
-  { value: "OperatingSupplies", labelKey: "wh.kind.OperatingSupplies" }
+  { value: "ReadyGoods", labelKey: "wh.kind.ReadyGoods" }
 ];
 
 export default function WarehousesPage() {
   const { t } = useI18n();
-  const [showForm, setShowForm] = useState(false);
-  const [code, setCode] = useState("");
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState("RawMaterial");
-  const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   /** The row being renamed in place (name only - see the note on Kind below). */
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -37,18 +30,6 @@ export default function WarehousesPage() {
 
   const apiError = (err: ApiErrorLike) =>
     err?.response?.data?.detail ?? err?.response?.data?.title ?? t("common.error");
-
-  const createMutation = useMutation({
-    mutationFn: WarehousesApi.create,
-    onSuccess: () => {
-      invalidate();
-      setShowForm(false);
-      setCode("");
-      setName("");
-      setError(null);
-    },
-    onError: (err: ApiErrorLike) => setError(apiError(err))
-  });
 
   /**
    * Renaming a warehouse. Only the NAME is editable: the Kind decides whether the
@@ -92,28 +73,11 @@ export default function WarehousesPage() {
         title={t("nav.warehouses")}
         subtitle={t("wh.masterSubtitle")}
         action={
-          <div className="flex items-center gap-2">
-            <ExportButtons
-              excel={{ action: WarehousesExports.excel }}
-              pdf={{ action: WarehousesExports.pdf }}
-            />
-            <Button onClick={() => setShowForm((s) => !s)}>{showForm ? t("common.cancel") : t("wh.new")}</Button>
-          </div>
+          <ExportButtons
+            excel={{ action: WarehousesExports.excel }}
+            pdf={{ action: WarehousesExports.pdf }}
+          />
         }
-      />
-
-      {/*
-        Warehouses import is create-only by design: changing a warehouse's Kind
-        would silently reinterpret every historical balance it already holds,
-        so an existing code is always reported as a conflict rather than
-        updated. `supportsUpdate={false}` is what shows that in the UI.
-      */}
-      <ImportPanel
-        base="/warehouses/import"
-        supportsUpdate={false}
-        columns={["Code", "Name", "Kind"]}
-        title={t("wh.importTitle")}
-        onDone={invalidate}
       />
 
       <div className="flex flex-wrap items-center gap-3 mb-4">
@@ -128,37 +92,6 @@ export default function WarehousesPage() {
 
       {error && <p className="form-error mb-4" role="alert">{error}</p>}
 
-      {showForm && (
-        <Card className="card-pad mb-6">
-          <form
-            className="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end"
-            onSubmit={(e) => {
-              e.preventDefault();
-              createMutation.mutate({ code, name, kind });
-            }}
-          >
-            <div>
-              <label className="field-label">{t("wh.code")}</label>
-              <Input value={code} onChange={(e) => setCode(e.target.value)} required maxLength={30} />
-            </div>
-            <div>
-              <label className="field-label">{t("wh.name")}</label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
-            </div>
-            <div>
-              <label className="field-label">{t("wh.kind")}</label>
-              <Select value={kind} onChange={(e) => setKind(e.target.value)}>
-                {kinds.map((k) => (
-                  <option key={k.value} value={k.value}>{t(k.labelKey)}</option>
-                ))}
-              </Select>
-            </div>
-            <Button type="submit" disabled={createMutation.isPending}>
-              {createMutation.isPending ? t("common.saving") : t("common.save")}
-            </Button>
-          </form>
-        </Card>
-      )}
 
       <Card>
         <table className="table">
@@ -178,7 +111,7 @@ export default function WarehousesPage() {
             {isError && (
               <tr><td colSpan={5} className="px-4 py-6 text-center text-danger-ink">{t("common.error")}</td></tr>
             )}
-            {!isLoading && !isError && warehouses?.length === 0 && (
+            {!isLoading && !isError && visibleWarehouses.length === 0 && (
               <tr><td colSpan={5} className="px-4 py-6 text-center text-ink-subtle">{t("common.empty")}</td></tr>
             )}
             {visibleWarehouses.map((w) => (

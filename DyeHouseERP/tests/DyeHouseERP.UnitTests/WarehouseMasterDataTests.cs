@@ -71,20 +71,19 @@ public class WarehouseMasterDataTests
     {
         using var db = NewDb();
         await CreateHandler(db).Handle(new CreateWarehouseCommand("RAW-01", "Raw material store", WarehouseKind.RawMaterial), CancellationToken.None);
-        await CreateHandler(db).Handle(new CreateWarehouseCommand("MAT-01", "Chemicals store", WarehouseKind.Materials), CancellationToken.None);
-        await CreateHandler(db).Handle(new CreateWarehouseCommand("OPS-01", "Spare parts", WarehouseKind.OperatingSupplies), CancellationToken.None);
+        await CreateHandler(db).Handle(new CreateWarehouseCommand("RDY-01", "Ready goods store", WarehouseKind.ReadyGoods), CancellationToken.None);
 
-        var byPartialCode = await ListHandler(db).Handle(new GetWarehousesQuery(Search: "mat-"), CancellationToken.None);
-        byPartialCode.Should().ContainSingle().Which.Code.Should().Be("MAT-01");
+        var byPartialCode = await ListHandler(db).Handle(new GetWarehousesQuery(Search: "rdy-"), CancellationToken.None);
+        byPartialCode.Should().ContainSingle().Which.Code.Should().Be("RDY-01");
 
-        var byPartialName = await ListHandler(db).Handle(new GetWarehousesQuery(Search: "CHEMICALS"), CancellationToken.None);
-        byPartialName.Should().ContainSingle().Which.Code.Should().Be("MAT-01", "the search is case-insensitive over the name too");
+        var byPartialName = await ListHandler(db).Handle(new GetWarehousesQuery(Search: "READY GOODS"), CancellationToken.None);
+        byPartialName.Should().ContainSingle().Which.Code.Should().Be("RDY-01");
 
-        var byKind = await ListHandler(db).Handle(new GetWarehousesQuery(Kind: WarehouseKind.OperatingSupplies), CancellationToken.None);
-        byKind.Should().ContainSingle().Which.Code.Should().Be("OPS-01");
+        var byKind = await ListHandler(db).Handle(new GetWarehousesQuery(Kind: WarehouseKind.ReadyGoods), CancellationToken.None);
+        byKind.Should().ContainSingle().Which.Code.Should().Be("RDY-01");
 
         var everything = await ListHandler(db).Handle(new GetWarehousesQuery(), CancellationToken.None);
-        everything.Should().HaveCount(3, "no search and no filter means the whole dynamic list");
+        everything.Should().HaveCount(2, "the application has exactly the raw and ready fabric warehouses");
     }
 
     [Fact]
@@ -108,24 +107,38 @@ public class WarehouseMasterDataTests
     {
         using var db = NewDb();
         var created = await CreateHandler(db).Handle(
-            new CreateWarehouseCommand("WRH-01", "Store one", WarehouseKind.Materials), CancellationToken.None);
+            new CreateWarehouseCommand("WRH-01", "Raw store", WarehouseKind.RawMaterial), CancellationToken.None);
 
         var updated = await UpdateHandler(db).Handle(
-            new UpdateWarehouseCommand(created.Id, "Main chemicals store", WarehouseKind.Materials), CancellationToken.None);
+            new UpdateWarehouseCommand(created.Id, "Main raw fabric store", WarehouseKind.RawMaterial), CancellationToken.None);
 
-        updated.Name.Should().Be("Main chemicals store");
-        updated.Kind.Should().Be(WarehouseKind.Materials);
-        updated.Code.Should().Be("WRH-01", "the code is the identity documents carry and is never edited");
+        updated.Name.Should().Be("Main raw fabric store");
+        updated.Kind.Should().Be(WarehouseKind.RawMaterial);
+        updated.Code.Should().Be("WRH-01");
 
         var reloaded = await db.Warehouses.AsNoTracking().SingleAsync(w => w.Id == created.Id);
-        reloaded.Name.Should().Be("Main chemicals store");
-        reloaded.Kind.Should().Be(WarehouseKind.Materials);
+        reloaded.Name.Should().Be("Main raw fabric store");
+        reloaded.Kind.Should().Be(WarehouseKind.RawMaterial);
         reloaded.ModifiedBy.Should().Be("tester");
 
         var changeKind = () => UpdateHandler(db).Handle(
-            new UpdateWarehouseCommand(created.Id, "Wrong classification", WarehouseKind.OperatingSupplies), CancellationToken.None);
+            new UpdateWarehouseCommand(created.Id, "Wrong classification", WarehouseKind.ReadyGoods), CancellationToken.None);
         await changeKind.Should().ThrowAsync<DomainException>();
-        (await db.Warehouses.AsNoTracking().SingleAsync(w => w.Id == created.Id)).Kind.Should().Be(WarehouseKind.Materials);
+        (await db.Warehouses.AsNoTracking().SingleAsync(w => w.Id == created.Id)).Kind.Should().Be(WarehouseKind.RawMaterial);
+    }
+
+    [Theory]
+    [InlineData(WarehouseKind.Materials)]
+    [InlineData(WarehouseKind.OperatingSupplies)]
+    public async Task CreatingOutOfScopeWarehouseKinds_IsRejected(WarehouseKind kind)
+    {
+        using var db = NewDb();
+
+        var create = () => CreateHandler(db).Handle(
+            new CreateWarehouseCommand("OUT-01", "Out of scope", kind), CancellationToken.None);
+
+        await create.Should().ThrowAsync<DomainException>();
+        (await db.Warehouses.CountAsync()).Should().Be(0);
     }
 
     [Fact]

@@ -23,7 +23,9 @@ public class CreateWarehouseCommandValidator : AbstractValidator<CreateWarehouse
     {
         RuleFor(x => x.Code).NotEmpty().MaximumLength(30);
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
-        RuleFor(x => x.Kind).IsInEnum();
+        RuleFor(x => x.Kind)
+            .Must(kind => kind == WarehouseKind.RawMaterial || kind == WarehouseKind.ReadyGoods)
+            .WithMessage("Only the RawMaterial and ReadyGoods warehouses are available in this system.");
     }
 }
 
@@ -47,6 +49,9 @@ public class CreateWarehouseCommandHandler : IRequestHandler<CreateWarehouseComm
         var codeExists = await _db.Warehouses.AnyAsync(w => w.Code == code, cancellationToken);
         if (codeExists)
             throw new DuplicateCodeException("Warehouse", code);
+
+        if (request.Kind != WarehouseKind.RawMaterial && request.Kind != WarehouseKind.ReadyGoods)
+            throw new DomainException("Only the RawMaterial and ReadyGoods warehouses are available in this system.");
 
         var warehouse = new Warehouse(code, request.Name, request.Kind, _currentUser.UserName);
 

@@ -26,7 +26,7 @@ import { useI18n } from "@/i18n";
 
 const STOCK_KINDS: Warehouse["kind"][] = ["RawMaterial", "ReadyGoods"];
 
-/** Which ledger a warehouse's stock lives in - the same four scopes the balance screens use. */
+/** Which ledger a warehouse's stock lives in - the same two fabric scopes the balance screens use. */
 const scopeOf = (kind: Warehouse["kind"]): StockScope =>
   kind === "ReadyGoods" ? "ready"
     : kind === "Materials" ? "materials"
@@ -62,8 +62,8 @@ export default function WarehouseHubPage() {
       .sort((a, b) => (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9) || a.code.localeCompare(b.code)),
     [warehouses]);
 
-  // The chosen warehouse comes from the URL, so a link to "the materials warehouse" is shareable and
-  // survives a refresh. Old ?tab= links from before the dropdown existed are still resolved onto the
+  // The chosen warehouse comes from the URL, so a link to a warehouse is shareable and
+  // survives a refresh. Old fabric ?tab= links from before the dropdown existed are still resolved onto the
   // warehouse they were pointing at instead of dropping the user on an unrelated one.
   const legacyScope: StockScope | null = (() => {
     const tab = search.get("tab");

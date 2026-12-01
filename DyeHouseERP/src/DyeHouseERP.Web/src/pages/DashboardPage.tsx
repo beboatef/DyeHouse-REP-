@@ -152,7 +152,7 @@ export default function DashboardPage() {
     // success, a lighter blue, danger, warning) so a chart can never introduce
     // a colour the rest of the interface does not use.
     series: isDark
-      ? ["#5b82ff", "#34d399", "#9ab7ff", "#f87171", "#fbbf24"]
+      ? ["#a99bff", "#34d399", "#c4bcff", "#f87171", "#fbbf24"]
       : ["#6553f5", "#12a06a", "#a99bff", "#e03d3d", "#d98307"],
     line: isDark ? "#a99bff" : "#6553f5",
     tooltipBg: isDark ? "#1d2537" : "#ffffff",

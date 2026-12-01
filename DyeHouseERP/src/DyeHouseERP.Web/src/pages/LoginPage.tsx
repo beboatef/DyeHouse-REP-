@@ -71,7 +71,7 @@ export default function LoginPage() {
     <div className="flex min-h-screen bg-surface-sunken">
       {/* ---- Brand / industrial panel (large screens only) ---- */}
       <aside
-        className="relative hidden w-1/2 max-w-2xl flex-col justify-between overflow-hidden border-e border-brand-800/40 bg-brand-700 p-10 on-brand lg:flex"
+        className="relative hidden w-1/2 max-w-2xl flex-col justify-between overflow-hidden border-e border-[#29294d] bg-[#15152f] p-10 on-brand lg:flex"
         aria-hidden="true"
       >
         {/* Lightweight industrial grid: one CSS background, no blur, no images. */}

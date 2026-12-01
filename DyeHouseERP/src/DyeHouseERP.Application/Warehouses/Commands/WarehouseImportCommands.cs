@@ -124,8 +124,8 @@ internal static class WarehouseImportValidator
             else if (!Enum.TryParse<WarehouseKind>(kind, ignoreCase: true, out var parsedKind)
                 || !Enum.IsDefined(typeof(WarehouseKind), parsedKind))
                 row.Errors.Add($"Kind '{kind}' is not valid. Allowed kinds are RawMaterial, ReadyGoods, Materials and OperatingSupplies.");
-            else if (parsedKind == WarehouseKind.ProductionWip)
-                row.Errors.Add("ProductionWip is a legacy classification only and cannot be created through import.");
+            else if (parsedKind != WarehouseKind.RawMaterial && parsedKind != WarehouseKind.ReadyGoods)
+                row.Errors.Add("Only RawMaterial and ReadyGoods warehouses are available in this system.");
 
             if (!string.IsNullOrWhiteSpace(code))
             {
