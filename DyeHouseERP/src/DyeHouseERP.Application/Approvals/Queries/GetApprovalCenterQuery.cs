@@ -10,8 +10,7 @@ namespace DyeHouseERP.Application.Approvals.Queries;
 /// <summary>
 /// The centralized Approval Center (spec section 44). It does NOT duplicate any
 /// approval logic - it reads the real pending states that already exist in the
-/// modules (a submitted Formation Request, a submitted Purchase Order, a
-/// draft Payroll Run) and presents them in one
+/// in-scope production workflow (submitted Formation Requests) and presents them in one
 /// queue, each with the permission its own module enforces and the link where
 /// it is actually acted on. Approving from the queue runs the module's own
 /// command, so there is exactly one implementation of every rule.
@@ -65,65 +64,6 @@ public class GetApprovalCenterQueryHandler : IRequestHandler<GetApprovalCenterQu
             }));
         }
 
-
-        // ---- Purchase Orders awaiting approval (spec sections 35 + 44) ----
-        if (_currentUser.HasPermission(Permissions.PurchasesApprove))
-        {
-            var orders = await _db.PurchaseOrders.AsNoTracking().Include(o => o.Lines)
-                .Where(o => o.Status == PurchaseOrderStatus.Submitted)
-                .OrderBy(o => o.OrderDate)
-                .Take(200)
-                .ToListAsync(cancellationToken);
-
-            var supplierIds = orders.Select(o => o.SupplierId).Distinct().ToList();
-            var suppliers = await _db.Suppliers.AsNoTracking()
-                .Where(s => supplierIds.Contains(s.Id))
-                .Select(s => new { s.Id, s.Name })
-                .ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
-
-            items.AddRange(orders.Select(o => new ApprovalItemDto
-            {
-                Category = "PurchaseOrder",
-                Id = o.Id,
-                DocumentNumber = o.OrderNumber,
-                Date = o.OrderDate,
-                Party = suppliers.TryGetValue(o.SupplierId, out var sn) ? sn : null,
-                Amount = o.TotalValue,
-                Summary = $"{o.Lines.Count} line(s)",
-                RequestedBy = o.CreatedBy,
-                RequestedAtUtc = o.SubmittedAtUtc?.ToString("O"),
-                RequiredPermission = Permissions.PurchasesApprove,
-                LinkPath = "/purchases?tab=orders"
-            }));
-        }
-
-        // ---- Payroll runs awaiting approval (spec sections 36 + 39 + 44) ----
-        // A Draft run can be approved directly (the simple path the domain documents), and a run that was
-        // calculated and SUBMITTED FOR REVIEW is UnderReview - exactly the state that is waiting for an
-        // approver. A merely Calculated run is deliberately not listed: it is still editable and has not
-        // been submitted yet.
-        if (_currentUser.HasPermission(Permissions.PayrollApprove))
-        {
-            var runs = await _db.PayrollRuns.AsNoTracking().Include(r => r.Lines)
-                .Where(r => r.Status == PayrollRunStatus.Draft || r.Status == PayrollRunStatus.UnderReview)
-                .OrderBy(r => r.PeriodYear).ThenBy(r => r.PeriodMonth)
-                .Take(60)
-                .ToListAsync(cancellationToken);
-
-            items.AddRange(runs.Select(r => new ApprovalItemDto
-            {
-                Category = "PayrollRun",
-                Id = r.Id,
-                DocumentNumber = r.RunNumber,
-                Date = new DateTime(r.PeriodYear, r.PeriodMonth, 1),
-                Amount = r.TotalNet,
-                Summary = $"{r.PeriodMonth:00}/{r.PeriodYear} - {r.Lines.Count} employee(s)",
-                RequestedBy = r.SubmittedBy ?? r.CreatedBy,
-                RequestedAtUtc = (r.SubmittedAtUtc ?? r.CreatedAtUtc).ToString("O"),
-                RequiredPermission = Permissions.PayrollApprove,
-                LinkPath = "/payroll?tab=runs"
-            }));
-        }
 
         // ---- Recorded negative-stock exceptions (spec sections 12 + 44) ----
         // Informational: these are permanent, already-authorized exception records,
