@@ -430,13 +430,15 @@ export default function ProductionOrdersPage() {
         </Card>
       )}
 
-      <div className="space-y-3">
-        {isLoading && <Card className="card-pad text-center text-ink-subtle">جارٍ التحميل...</Card>}
-        {!isLoading && orders?.length === 0 && <Card className="card-pad text-center text-ink-subtle">لا توجد أوامر تشغيل بعد</Card>}
-        {!isLoading && (orders?.length ?? 0) > 0 && visibleOrders.length === 0 && <Card className="card-pad text-center text-ink-subtle">لا توجد نتائج مطابقة للفلاتر</Card>}
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="space-y-3">
+          {isLoading && <Card className="card-pad text-center text-ink-subtle">جارٍ التحميل...</Card>}
+          {!isLoading && orders?.length === 0 && <Card className="card-pad text-center text-ink-subtle">لا توجد أوامر تشغيل بعد</Card>}
+          {!isLoading && (orders?.length ?? 0) > 0 && visibleOrders.length === 0 && <Card className="card-pad text-center text-ink-subtle">لا توجد نتائج مطابقة للفلاتر</Card>}
 
-        {visibleOrders.map((o) => (
-          <Card key={o.id} className="p-4 hover:border-brand-300 transition-colors">
+          {visibleOrders.map((o) => (
+            <div key={o.id} id={`order-${o.id}`}>
+              <Card className="p-4 hover:border-brand-300 transition-colors">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Link to={`/production-orders/${o.id}`} className="min-w-0">
                 <span className="font-bold ltr-nums">{o.orderNumber}</span>
@@ -464,8 +466,35 @@ export default function ProductionOrdersPage() {
                 printTo={`/print/production-order/${o.id}`}
               />
             </div>
+              </Card>
+            </div>
+          ))}
+        </div>
+
+        <aside className="sticky top-20 hidden xl:block">
+          <Card className="card-pad">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="card-title">{t("jo.recentOrders")}</h2>
+              <Badge tone="gray">{Math.min(visibleOrders.length, 8)}</Badge>
+            </div>
+            <div className="space-y-2">
+              {visibleOrders.slice(0, 8).map((order) => (
+                <a
+                  key={order.id}
+                  href={`#order-${order.id}`}
+                  className="block rounded-xl border border-line p-3 transition-colors hover:border-brand-300 hover:bg-brand-50"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-sm ltr-nums">{order.orderNumber}</span>
+                    <Badge tone={statusTone[order.status]}>{t(`prod.status.${order.status}`)}</Badge>
+                  </div>
+                  <div className="mt-1 truncate text-xs text-ink-muted">{order.customerName}</div>
+                  <div className="mt-1 truncate text-2xs text-ink-subtle">{order.itemName}</div>
+                </a>
+              ))}
+            </div>
           </Card>
-        ))}
+        </aside>
       </div>
     </>
   );

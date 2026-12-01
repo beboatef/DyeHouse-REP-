@@ -705,6 +705,8 @@ const ar: Record<string, string> = {
   "jo.priority.Normal": "عادية",
   "jo.priority.High": "عالية",
   "jo.priority.Urgent": "عاجلة",
+  "jo.recentOrders": "أحدث أوامر التشغيل",
+  "jo.recentOrders": "Recent production orders",
   "jo.subtitle": "أوامر التشغيل: الخط المقفول أو على المفتوح، مع كامل التتبع للخام والإنتاج",
   "jo.issueRaw": "صرف خام / إنشاء أمر تشغيل",
   "jo.issueHint": "الصرف هو الذي ينشئ أمر التشغيل: أدخل الكميات الفعلية المنصرفة، فيُخصم المخزون ويُنشأ الأمر في خطوة واحدة.\nطلب التشكيل اختياري وبياناته المخططة للاسترشاد فقط، والكميات الفعلية هي الأساس.",
