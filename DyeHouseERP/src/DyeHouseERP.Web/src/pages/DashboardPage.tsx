@@ -214,7 +214,7 @@ export default function DashboardPage() {
         <KpiCard
           label={t("dash.readyGoodsKg")}
           value={Math.round(data.readyGoodsBalanceKg)}
-          footnote={`${t("dash.pendingFormationRequests")}: ${fmt(data.pendingFormationRequests)}`}
+          footnote={`${t("dash.pendingInspections")}: ${fmt(data.pendingInspections)}`}
           tone="info"
           icon={<PackageCheck size={18} />}
           revealIndex={2}
@@ -224,7 +224,7 @@ export default function DashboardPage() {
         <KpiCard
           label={t("dash.pendingApprovals")}
           value={data.pendingApprovalsCount}
-          footnote={`${t("dash.lowStock")}: ${fmt(data.lowStockMaterialCount)}`}
+          footnote={`${t("dash.pendingFormationRequests")}: ${fmt(data.pendingFormationRequests)}`}
           tone="warning"
           icon={<ClipboardCheck size={18} />}
           revealIndex={3}
@@ -232,20 +232,16 @@ export default function DashboardPage() {
         />
       </div>
 
-      {/* ---- Solid quick-stat strip (finance position) ---- */}
+      {/* ---- Operational quick-stat strip ---- */}
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <QuickTile index={1} icon={<Receipt size={20} />} label={t("dash.openInvoices")}
-          delay={170}
-          value={`${fmt(data.openInvoicesCount)} · ${fmt(Math.round(data.openInvoicesTotal))}`} />
-        <QuickTile index={2} icon={<Wallet size={20} />} label={t("dash.customerBalance")}
-          delay={215}
-          value={fmt(Math.round(data.outstandingCustomerBalance))} />
-        <QuickTile index={3} icon={<ShoppingCart size={20} />} label={t("dash.supplierBalance")}
-          delay={260}
-          value={fmt(Math.round(data.outstandingSupplierBalance))} />
-        <QuickTile index={4} icon={<BadgeDollarSign size={20} />} label={t("dash.checksInHand")}
-          delay={305}
-          value={fmt(Math.round(data.checksInHandAmount))} />
+        <QuickTile index={1} icon={<FormInput size={20} />} label={t("dash.pendingFormationRequests")}
+          delay={170} value={fmt(data.pendingFormationRequests)} />
+        <QuickTile index={2} icon={<Layers size={20} />} label={t("dash.formationInProgress")}
+          delay={215} value={fmt(data.formationRequestsInProgress)} />
+        <QuickTile index={3} icon={<ClipboardCheck size={20} />} label={t("dash.pendingInspections")}
+          delay={260} value={fmt(data.pendingInspections)} />
+        <QuickTile index={4} icon={<AlertTriangle size={20} />} label={t("dash.pendingApprovals")}
+          delay={305} value={fmt(data.pendingApprovalsCount)} />
       </div>
 
       {/* ---- Hero chart + distribution panel ---- */}
@@ -304,13 +300,13 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* ---- Needs attention ---- */}
+      {/* ---- Operational attention ---- */}
       <Section title={t("dash.needsAttention", "يحتاج متابعة")} delay={370}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <KpiCard tone="danger" icon={<FileWarning size={18} />} label={t("dash.negativeStockOverrides")} value={data.pendingNegativeStockRisk} />
-          <KpiCard tone="danger" icon={<AlertTriangle size={18} />} label={t("dash.overdueChecks")} value={data.overdueChecksCount} />
-          <KpiCard tone="warning" icon={<ClipboardCheck size={18} />} label={t("dash.pendingApprovals")} value={data.pendingApprovalsCount} />
-          <KpiCard tone="warning" icon={<TrendingDown size={18} />} label={t("dash.lowStock")} value={data.lowStockMaterialCount} />
+          <KpiCard tone="warning" icon={<ClipboardCheck size={18} />} label={t("dash.pendingInspections")} value={data.pendingInspections} />
+          <KpiCard tone="warning" icon={<AlertTriangle size={18} />} label={t("dash.pendingApprovals")} value={data.pendingApprovalsCount} />
+          <KpiCard tone="info" icon={<FormInput size={18} />} label={t("dash.pendingFormationRequests")} value={data.pendingFormationRequests} />
         </div>
       </Section>
 
@@ -323,27 +319,6 @@ export default function DashboardPage() {
           <KpiCard tone="info" icon={<ClipboardCheck size={18} />} label={t("dash.pendingInspections")} value={data.pendingInspections} />
           <KpiCard icon={<FormInput size={18} />} label={t("dash.pendingFormationRequests")} value={data.pendingFormationRequests} />
           <KpiCard tone="info" icon={<FormInput size={18} />} label={t("dash.formationInProgress")} value={data.formationRequestsInProgress} />
-          <KpiCard tone="warning" icon={<Truck size={18} />} label={t("dash.externalProcessing")} value={data.externalProcessingOutstandingCount} />
-        </div>
-      </Section>
-
-      {/* ---- Materials & inventory ---- */}
-      <Section title={t("nav.group.materials")} delay={434}>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <KpiCard icon={<Layers size={18} />} label={t("dash.customerRawMaterial")} value={Math.round(data.customerRawMaterialKg)} />
-          <KpiCard tone="brand" icon={<FlaskConical size={18} />} label={t("dash.materialStock")} value={Math.round(data.materialStockKg)} />
-          <KpiCard tone="info" icon={<LifeBuoy size={18} />} label={t("dash.supplyStock")} value={Math.round(data.operatingSupplyStockKg)} />
-        </div>
-      </Section>
-
-      {/* ---- Finance ---- */}
-      <Section title={t("nav.group.finance")} delay={466}>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <KpiCard tone="warning" icon={<Wallet size={18} />} label={t("dash.customerBalance")} value={Math.round(data.outstandingCustomerBalance)} />
-          <KpiCard tone="danger" icon={<Wallet size={18} />} label={t("dash.supplierBalance")} value={Math.round(data.outstandingSupplierBalance)} />
-          <KpiCard tone="brand" icon={<Receipt size={18} />} label={t("dash.openInvoices")} value={`${fmt(data.openInvoicesCount)} (${fmt(Math.round(data.openInvoicesTotal))})`} />
-          <KpiCard tone="success" icon={<BadgeDollarSign size={18} />} label={t("dash.checksInHand")} value={Math.round(data.checksInHandAmount)} />
-          <KpiCard tone="warning" icon={<BadgeDollarSign size={18} />} label={t("dash.checksDueSoon")} value={data.checksDueSoonCount} />
         </div>
       </Section>
 
@@ -352,8 +327,6 @@ export default function DashboardPage() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <KpiCard icon={<Users size={18} />} label={t("dash.activeCustomers")} value={data.activeCustomers} />
           <KpiCard icon={<Users size={18} />} label={t("nav.suppliers")} value={data.activeSuppliers} />
-          <KpiCard icon={<ShoppingCart size={18} />} label={t("nav.purchases")} value={t("dash.reference", "—")} />
-          <KpiCard icon={<Banknote size={18} />} label={t("nav.payroll")} value={t("dash.reference", "—")} />
         </div>
       </Section>
 

@@ -79,7 +79,7 @@ export default function WarehousesPage() {
   });
 
   /** A kind the catalogue does not know (data written by another client) falls back to its raw value. */
-  const kindLabel = (k: string) => {
+  const visibleWarehouses = (warehouses ?? []).filter((w) => w.kind === "RawMaterial" || w.kind === "ReadyGoods");\n\n  const kindLabel = (k: string) => {
     const known = kinds.find((x) => x.value === k);
     return known ? t(known.labelKey) : k;
   };
@@ -179,7 +179,7 @@ export default function WarehousesPage() {
             {!isLoading && !isError && warehouses?.length === 0 && (
               <tr><td colSpan={5} className="px-4 py-6 text-center text-ink-subtle">{t("common.empty")}</td></tr>
             )}
-            {warehouses?.map((w) => (
+            {visibleWarehouses.map((w) => (
               <tr key={w.id} className="border-b border-line last:border-0 hover:bg-surface-sunken">
                 <td className="font-medium ltr-nums">{w.code}</td>
                 <td>

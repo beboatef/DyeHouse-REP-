@@ -24,7 +24,7 @@ import { useI18n } from "@/i18n";
  * what makes the figures current and traceable to the documents behind them.
  */
 
-const STOCK_KINDS: Warehouse["kind"][] = ["RawMaterial", "ReadyGoods", "Materials", "OperatingSupplies"];
+const STOCK_KINDS: Warehouse["kind"][] = ["RawMaterial", "ReadyGoods"];
 
 /** Which ledger a warehouse's stock lives in - the same four scopes the balance screens use. */
 const scopeOf = (kind: Warehouse["kind"]): StockScope =>
@@ -40,7 +40,7 @@ const scopeLabelKey = (kind: Warehouse["kind"]) =>
         : "wh.kind.RawMaterial";
 
 /** The order the warehouses are offered in: the four the factory runs on, in workflow order. */
-const KIND_ORDER: Record<string, number> = { RawMaterial: 0, ReadyGoods: 1, Materials: 2, OperatingSupplies: 3 };
+const KIND_ORDER: Record<string, number> = { RawMaterial: 0, ReadyGoods: 1 };
 
 type Section = "overview" | "balances" | "movements" | "itemCard" | "documents" | "reports";
 
@@ -112,7 +112,7 @@ export default function WarehouseHubPage() {
         <PageHeader title={t("nav.warehouseHub")} subtitle={t("wh.subtitle")} />
         <Card className="card-pad">
           <p className="text-sm text-ink-muted">
-            {t("wh.noStockWarehouse", "لا يوجد مخزن مخزوني معرّف: عرّف مخزن الخام أو الجاهز أو المواد أو المستلزمات أولًا.")}
+            {t("wh.noStockWarehouse", "لا يوجد مخزن قماش خام أو قماش جاهز معرّف. عرّف أحد المخزنين أولًا.")}
           </p>
           <Link className="btn btn-secondary btn-sm mt-3 inline-flex" to="/warehouses">
             {t("wh.tab.master", "إدارة المخازن")}
