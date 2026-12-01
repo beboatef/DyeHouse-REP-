@@ -308,8 +308,6 @@ export default function RawMessagesPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("common.searchPlaceholder")}
-          aria-label={t("common.search")}
-          className="w-full sm:w-80"
         />
         <Badge tone="gray">{visibleMessages.length}</Badge>
       </div>
