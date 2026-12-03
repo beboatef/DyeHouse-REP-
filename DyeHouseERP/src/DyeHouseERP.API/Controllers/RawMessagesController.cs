@@ -76,6 +76,21 @@ public class RawMessagesController : ControllerBase
         return CreatedAtAction(nameof(Get), new { }, result);
     }
 
+    /// <summary>
+    /// Correct an already posted raw receipt - its date, notes and line quantities
+    /// (spec sections 10-11). Nothing is rewritten: the difference is posted as one
+    /// adjusting ledger row per line and unit, under the same lot lock allocations take,
+    /// and the receipt keeps its number and its original IN rows.
+    /// </summary>
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = PermissionPolicy.Prefix + Permissions.RawEdit)]
+    [ProducesResponseType(typeof(RawMessageDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<RawMessageDto>> Update(Guid id, [FromBody] UpdateRawMessageRequest body)
+    {
+        await _mediator.Send(new UpdateRawMessageCommand(id, body.ReceiptDate, body.Notes, body.Lines));
+        return Ok(await _mediator.Send(new GetRawMessageByIdQuery(id)));
+    }
+
     /// <summary>Record the receiving inspection result for a message (spec section 11).</summary>
     [HttpPost("{id:guid}/inspection")]
     [Authorize(Policy = PermissionPolicy.Prefix + Permissions.RawInspect)]
@@ -136,3 +151,13 @@ public record RecordInspectionRequest(
 /// audit trail, so a corrected mistake is explainable later.
 /// </summary>
 public record CancelRawMessageRequest(string Reason);
+
+/// <summary>
+/// A correction carries the receipt date, the general notes and the lines as they should
+/// read now. Lines are identified by their existing id - an edit never renames the customer,
+/// the warehouse or the item of a line, it only corrects quantities and descriptive data.
+/// </summary>
+public record UpdateRawMessageRequest(
+    DateTime ReceiptDate,
+    string? Notes,
+    List<DyeHouseERP.Application.RawReceipts.Commands.RawMessageLineEditInput> Lines);

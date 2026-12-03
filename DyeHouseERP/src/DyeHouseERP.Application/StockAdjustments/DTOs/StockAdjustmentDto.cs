@@ -27,4 +27,10 @@ public class StockAdjustmentDto
     public string? ApprovedBy { get; set; }
     public string CreatedBy { get; set; } = string.Empty;
     public DateTime CreatedAtUtc { get; set; }
+
+    /// <summary>True once the adjustment was cancelled: the document stays, the opposite movement is posted.</summary>
+    public bool IsCancelled { get; set; }
+    public string? CancellationReason { get; set; }
+    public string? CancelledBy { get; set; }
+    public DateTime? CancelledAtUtc { get; set; }
 }

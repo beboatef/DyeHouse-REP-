@@ -1,6 +1,7 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { DashboardApi } from "@/api/client";
+import { DashboardApi, ProductionFloorApi } from "@/api/client";
 import { Card, Badge, KpiCard, QuickTile, fmt, type BadgeTone } from "@/components/ui";
 import { revealStyle } from "@/components/motion";
 import { useI18n } from "@/i18n";
@@ -18,10 +19,10 @@ import { useTheme } from "@/components/ThemeProvider";
  * Industrial dyehouse dashboard (spec section 7).
  *
  * Every figure is a live aggregate from the database - nothing here is
- * decorative or hardcoded, which is why there are NO "+2.12% vs last week"
- * chips: the API exposes no comparison period, and inventing a delta would be
- * exactly the fake dashboard number this project forbids. Where the reference
- * design shows a delta chip, this screen shows a real related count instead.
+ * decorative or hardcoded. A delta chip only appears where the API really
+ * supplies two comparable windows (the 14-day receipt series gives the last 7
+ * days against the 7 before them); every other KPI shows a real related count
+ * instead of an invented percentage.
  *
  * The layout follows the reference visual language - a four-card KPI row, a
  * solid quick-stat strip, a hero area chart with a distribution panel beside
@@ -101,6 +102,56 @@ function Section({
   );
 }
 
+const DAY_MS = 86_400_000;
+
+/** Last 7 days against the 7 before them, from the API's 14-day series. */
+function weeklyReceiptTrend(series: { date: string; totalKg: number }[], label: string) {
+  const cutoff = Date.now() - 7 * DAY_MS;
+  let current = 0;
+  let previous = 0;
+
+  for (const row of series) {
+    if (new Date(row.date).getTime() > cutoff) current += row.totalKg;
+    else previous += row.totalKg;
+  }
+
+  return {
+    percent: previous > 0 ? ((current - previous) / previous) * 100 : null,
+    label
+  };
+}
+
+/**
+ * The dashboard's chart colours, read from the design tokens themselves.
+ *
+ * `isDark` is only the fallback for a token the stylesheet failed to provide -
+ * the live values already differ per theme, so there is no second palette to
+ * keep in step with a rebrand.
+ */
+function readChartPalette(isDark: boolean) {
+  const styles = getComputedStyle(document.documentElement);
+  const token = (name: string, fallback: string) =>
+    styles.getPropertyValue(name).trim() || fallback;
+
+  return {
+    grid: token("--line", isDark ? "#232c40" : "#eaeef6"),
+    axis: token("--ink-subtle", isDark ? "#7d8798" : "#8b95a7"),
+    // brand, success, info, danger, warning - the same accents the chips and
+    // badges use, in an order that keeps neighbouring series distinguishable.
+    series: [
+      token("--brand-600", "#7c3aed"),
+      token("--success", "#12a06a"),
+      token("--info", isDark ? "#60a5fa" : "#2f80ed"),
+      token("--danger", "#e03d3d"),
+      token("--warning", "#d98307")
+    ],
+    line: token("--brand-600", "#7c3aed"),
+    tooltipBg: token("--surface-raised", isDark ? "#1d2537" : "#ffffff"),
+    tooltipBorder: token("--line", isDark ? "#33405c" : "#eaeef6"),
+    tooltipText: token("--ink", isDark ? "#f5f7fb" : "#0f172a")
+  };
+}
+
 /** Deterministic tone for a posted document type, so the activity table reads at a glance. */
 function documentTone(documentType: string): BadgeTone {
   const type = documentType.toLowerCase();
@@ -117,6 +168,27 @@ export default function DashboardPage() {
   const { resolved } = useTheme();
   const isDark = resolved === "dark";
   const { data, isLoading } = useQuery({ queryKey: ["dashboard-summary"], queryFn: () => DashboardApi.summary() });
+
+  // Live job orders by their CURRENT stage (spec: follow production by stage).
+  // The same rows the production-floor screen reads, aggregated here - so the
+  // dashboard can never show a stage count the floor disagrees with.
+  const { data: floorRows } = useQuery({
+    queryKey: ["production-floor", "dashboard"],
+    queryFn: () => ProductionFloorApi.get({ view: "open" }),
+    staleTime: 60_000
+  });
+
+  const stageLoad = useMemo(() => {
+    const byStage = new Map<string, number>();
+    for (const row of floorRows ?? []) {
+      const name = row.currentStageName || t("floor.awaitingStart");
+      byStage.set(name, (byStage.get(name) ?? 0) + 1);
+    }
+    return [...byStage.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 6);
+  }, [floorRows, t]);
 
   if (isLoading || !data) {
     // A real skeleton (shimmer, not a pulsing block) that mirrors the KPI card
@@ -144,22 +216,18 @@ export default function DashboardPage() {
     kg: r.totalKg
   }));
 
-  // Charts need explicit colours; recharts does not read CSS variables from
-  // SVG attributes, so the theme value is resolved here.
-  const chart = {
-    grid: isDark ? "#232c40" : "#eaeef6",
-    axis: isDark ? "#7d8798" : "#8b95a7",
-    // The series palette mirrors the design system's own accents (brand blue,
-    // success, a lighter blue, danger, warning) so a chart can never introduce
-    // a colour the rest of the interface does not use.
-    series: isDark
-      ? ["#5b82ff", "#34d399", "#9ab7ff", "#f87171", "#fbbf24"]
-      : ["#2b5cff", "#12a06a", "#6b8dff", "#e03d3d", "#d98307"],
-    line: isDark ? "#5b82ff" : "#2b5cff",
-    tooltipBg: isDark ? "#1d2537" : "#ffffff",
-    tooltipBorder: isDark ? "#33405c" : "#eaeef6",
-    tooltipText: isDark ? "#f5f7fb" : "#0f172a"
-  };
+  /* ---- Real period comparison -------------------------------------------
+     The API returns a 14-day daily receipt series, so the last 7 days can be
+     compared with the 7 before them honestly. A day without receipts is absent
+     from the series rather than zero-filled, which is fine: every row is placed
+     by its own date, so both windows stay exact. When the earlier window is
+     empty the comparison is omitted instead of showing an infinite rise. */
+  const receiptsTrend = weeklyReceiptTrend(data.rawReceiptsLast14Days, t("dash.vsPreviousPeriod"));
+
+  // Recharts needs concrete colours (it does not read CSS variables from SVG
+  // attributes), so they are read from the tokens the rest of the UI uses. A
+  // rebrand then reaches the charts instead of leaving a second palette behind.
+  const chart = readChartPalette(isDark);
 
   const attentionCount =
     data.pendingNegativeStockRisk + data.overdueChecksCount +
@@ -197,6 +265,7 @@ export default function DashboardPage() {
           icon={<Layers size={18} />}
           revealIndex={0}
           countUp
+          trend={receiptsTrend}
         >
           <Sparkline id="kpi-raw" data={receiptsChartData} color={chart.series[0]} />
         </KpiCard>
@@ -303,6 +372,34 @@ export default function DashboardPage() {
           )}
         </Card>
       </div>
+
+      {/* ---- Production by operating stage (live, from the floor rows) ---- */}
+      <Card className="card-pad mb-6" delay={350}>
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="card-title">{t("dash.productionByStage")}</div>
+            <div className="card-subtitle">{t("dash.productionByStageHint")}</div>
+          </div>
+          <button type="button" onClick={() => navigate("/production-floor")} className="btn-link shrink-0">
+            {t("nav.productionFloor")}
+          </button>
+        </div>
+        {stageLoad.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-state-text">{t("floor.empty")}</div>
+          </div>
+        ) : (
+          /* The same panel as the status distribution beside it: this is one
+             measure (jobs) split across stages, not a second chart type. */
+          <DistributionPanel
+            items={stageLoad.map((stage) => ({
+              name: stage.name,
+              value: stage.count,
+              color: chart.series[0]
+            }))}
+          />
+        )}
+      </Card>
 
       {/* ---- Needs attention ---- */}
       <Section title={t("dash.needsAttention", "يحتاج متابعة")} delay={370}>

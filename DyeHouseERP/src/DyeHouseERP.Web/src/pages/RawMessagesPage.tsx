@@ -66,6 +66,15 @@ export default function RawMessagesPage() {
   const [cancelReason, setCancelReason] = useState("");
   const [cancelError, setCancelError] = useState<string | null>(null);
 
+  // Correcting a receipt that was posted with wrong quantities, date or notes. An edit posts
+  // the difference as adjusting ledger rows, so the receipt keeps its number and history;
+  // the customer, warehouse and item of a line are never changed by it.
+  const [editFor, setEditFor] = useState<string | null>(null);
+  const [editDate, setEditDate] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [editLines, setEditLines] = useState<Record<string, { kg: string; meter: string; pieces: string; color: string; notes: string }>>({});
+  const [editError, setEditError] = useState<string | null>(null);
+
   const { data: customers } = useQuery({ queryKey: ["customers", "active"], queryFn: () => CustomersApi.list({ activeOnly: true }) });
   const { data: items } = useQuery({ queryKey: ["items", "active"], queryFn: () => ItemsApi.list({ activeOnly: true }) });
   const { data: warehouses } = useQuery({ queryKey: ["warehouses", "raw"], queryFn: () => WarehousesApi.list({ kind: "RawMaterial" }) });
@@ -112,6 +121,70 @@ export default function RawMessagesPage() {
     },
     onError: (err: ApiErrorLike) => setCancelError(err?.response?.data?.title ?? t("common.error"))
   });
+
+  const editMutation = useMutation({
+    mutationFn: (input: {
+      id: string;
+      receiptDate: string;
+      notes?: string;
+      lines: { lineId: string; quantityKg?: number; quantityMeter?: number; pieceCount?: number; color?: string; notes?: string }[];
+    }) => RawMessagesApi.update(input.id, {
+      receiptDate: input.receiptDate,
+      notes: input.notes,
+      lines: input.lines
+    }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["raw-messages"] });
+      qc.invalidateQueries({ queryKey: ["stock-traceability"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-summary"] });
+      setEditFor(null);
+      setEditError(null);
+    },
+    onError: (err: ApiErrorLike) => setEditError(err?.response?.data?.title ?? t("common.error"))
+  });
+
+  const openEdit = (message: RawMessage) => {
+    if (editFor === message.id) {
+      setEditFor(null);
+      return;
+    }
+    setEditFor(message.id);
+    setEditDate(message.receiptDate.slice(0, 10));
+    setEditNotes(message.notes ?? "");
+    setEditLines(Object.fromEntries(message.lines.map((l) => [l.id, {
+      kg: l.quantityKg != null ? String(l.quantityKg) : "",
+      meter: l.quantityMeter != null ? String(l.quantityMeter) : "",
+      pieces: l.pieceCount != null ? String(l.pieceCount) : "",
+      color: l.color ?? "",
+      notes: l.notes ?? ""
+    }])));
+    setEditError(null);
+  };
+
+  const saveEdit = (message: RawMessage) => {
+    editMutation.mutate({
+      id: message.id,
+      receiptDate: editDate,
+      notes: editNotes.trim() || undefined,
+      lines: message.lines.map((l) => {
+        const draft = editLines[l.id] ?? { kg: "", meter: "", pieces: "", color: "", notes: "" };
+        return {
+          lineId: l.id,
+          quantityKg: draft.kg ? Number(draft.kg) : undefined,
+          quantityMeter: draft.meter ? Number(draft.meter) : undefined,
+          pieceCount: draft.pieces ? Number(draft.pieces) : undefined,
+          color: draft.color.trim() || undefined,
+          notes: draft.notes.trim() || undefined
+        };
+      })
+    });
+  };
+
+  const setEditLine = (lineId: string, patch: Partial<{ kg: string; meter: string; pieces: string; color: string; notes: string }>) =>
+    setEditLines((prev) => ({
+      ...prev,
+      [lineId]: { ...(prev[lineId] ?? { kg: "", meter: "", pieces: "", color: "", notes: "" }), ...patch }
+    }));
 
   const openCancel = (message: RawMessage) => {
     if (cancelFor === message.id) {
@@ -327,6 +400,7 @@ export default function RawMessagesPage() {
                     <Button variant="secondary" onClick={() => openInspection(m)}>
                       {t("raw.inspection.partial")}
                     </Button>
+                    <Button variant="ghost" onClick={() => openEdit(m)}>{editFor === m.id ? t("common.cancel") : t("raw.edit")}</Button>
                     <Button variant="ghost" onClick={() => openCancel(m)}>{t("raw.cancel")}</Button>
                   </>
                 )}
@@ -386,6 +460,77 @@ export default function RawMessagesPage() {
                   {m.cancelledBy} · {m.cancelledAtUtc ? new Date(m.cancelledAtUtc).toLocaleString("en-GB") : ""}
                 </div>
                 <div className="mt-1" dir="auto">{m.cancellationReason}</div>
+              </div>
+            )}
+
+            {editFor === m.id && (
+              <div className="mt-4 rounded-lg border border-line bg-surface-sunken p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-semibold">{t("raw.edit.title")}</span>
+                  <span className="text-2xs text-ink-subtle">{t("raw.edit.hint")}</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+                  <div>
+                    <label className="field-label">{t("raw.receiptDate")}</label>
+                    <Input type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="field-label">{t("raw.generalNotes")}</label>
+                    <Input value={editNotes} onChange={(e) => setEditNotes(e.target.value)} />
+                  </div>
+                </div>
+
+                <p className="field-hint mt-2">{t("raw.edit.locked")}</p>
+
+                <div className="mt-3 space-y-2">
+                  {m.lines.map((l) => {
+                    const draft = editLines[l.id] ?? { kg: "", meter: "", pieces: "", color: "", notes: "" };
+                    return (
+                      <div key={l.id} className="grid grid-cols-1 items-end gap-3 rounded-xl bg-surface/70 p-3 sm:grid-cols-6">
+                        <div className="text-sm text-ink">
+                          {l.itemCode} - {l.itemName}
+                          <div className="text-2xs text-ink-subtle ltr-nums">
+                            {t("raw.remainingQty")}: {l.remainingKg ?? "-"} {t("common.kg")} / {l.remainingMeter ?? "-"} {t("common.meter")}
+                          </div>
+                        </div>
+                        <div>
+                          <label className="field-label">{t("raw.qtyKg")}</label>
+                          <Input type="number" step="0.001" min="0" value={draft.kg}
+                            onChange={(e) => setEditLine(l.id, { kg: e.target.value })} />
+                        </div>
+                        <div>
+                          <label className="field-label">{t("raw.qtyMeter")}</label>
+                          <Input type="number" step="0.001" min="0" value={draft.meter}
+                            onChange={(e) => setEditLine(l.id, { meter: e.target.value })} />
+                        </div>
+                        <div>
+                          <label className="field-label">{t("raw.piecesHint")}</label>
+                          <Input type="number" min="0" value={draft.pieces}
+                            onChange={(e) => setEditLine(l.id, { pieces: e.target.value })} />
+                        </div>
+                        <div>
+                          <label className="field-label">{t("raw.color")}</label>
+                          <Input maxLength={100} value={draft.color}
+                            onChange={(e) => setEditLine(l.id, { color: e.target.value })} />
+                        </div>
+                        <div>
+                          <label className="field-label">{t("common.notes")}</label>
+                          <Input value={draft.notes}
+                            onChange={(e) => setEditLine(l.id, { notes: e.target.value })} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-2 mt-3">
+                  <Button variant="secondary" disabled={editMutation.isPending || !editDate} onClick={() => saveEdit(m)}>
+                    {editMutation.isPending ? t("common.saving") : t("raw.edit.save")}
+                  </Button>
+                  <Button variant="ghost" onClick={() => setEditFor(null)}>{t("common.cancel")}</Button>
+                  {editError && <span className="form-error">{editError}</span>}
+                </div>
               </div>
             )}
 

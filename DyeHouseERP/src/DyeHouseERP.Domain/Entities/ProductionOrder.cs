@@ -647,4 +647,29 @@ public class ProductionOrder : AuditableEntity
         ModifiedBy = modifiedBy;
         ModifiedAtUtc = DateTime.UtcNow;
     }
+
+    /// <summary>
+    /// Reverses an order whose stock effects were unwound DOCUMENT BY DOCUMENT - deliveries,
+    /// ready-goods transfers, separates and the outstanding raw issue - so that the raw receipt
+    /// it consumed can be corrected.
+    ///
+    /// Unlike <see cref="Cancel"/>, which is the unused-raw cancellation and deliberately refuses
+    /// once production has started, this is the caller's explicit statement that every stock
+    /// movement the order produced has already been reversed and nothing it made is still held or
+    /// delivered. The entity therefore only guards the state machine (never twice, reason required)
+    /// and leaves the accounting of the reversal to the handler, which posts an equal-and-opposite
+    /// row for every movement - nothing is ever deleted or edited (spec section 18).
+    /// </summary>
+    public void ReverseProduction(string reason, string modifiedBy)
+    {
+        if (Status == ProductionOrderStatus.Cancelled)
+            throw new DomainException($"Production order {OrderNumber} is already cancelled.");
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new DomainException("Reversing a production order requires a reason.");
+
+        Status = ProductionOrderStatus.Cancelled;
+        Notes = string.IsNullOrWhiteSpace(Notes) ? $"[Reversed] {reason}" : $"{Notes}\n[Reversed] {reason}";
+        ModifiedBy = modifiedBy;
+        ModifiedAtUtc = DateTime.UtcNow;
+    }
 }

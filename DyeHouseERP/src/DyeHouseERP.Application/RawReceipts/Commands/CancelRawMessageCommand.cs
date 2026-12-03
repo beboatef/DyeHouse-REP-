@@ -22,13 +22,18 @@ namespace DyeHouseERP.Application.RawReceipts.Commands;
 ///   * the receipt keeps who cancelled it, when and why,
 ///   * balances are never edited in place, and a second cancellation is refused.
 ///
-/// Safety gate: the reversal is only unambiguous while NOTHING has consumed the material.
-/// The handler therefore refuses - before touching anything - when
-///   * any raw allocation already holds this receipt for a Job Order, or
-///   * the lot's live ledger balance is no longer the quantity the receipt actually
-///     accepted (something was issued, transferred, returned or adjusted against it).
-/// In those cases the operator must first reverse the dependent document; the refusal
-/// states exactly what stands in the way rather than guessing a business rule.
+/// A Job Order that consumed the material is no longer a wall in front of the cancellation:
+/// the handler unwinds the chain automatically, from the customer back to the raw warehouse -
+/// deliveries, ready goods (including the separates lot), the order's stage progress and its
+/// outstanding raw issue - and cancels the receipt in the same save (see
+/// <see cref="RawReceiptConsumptionReversal"/>). Nothing is deleted, every step is the same
+/// append-only reversal the individual screens already use.
+///
+/// Safety gate: the reversal is only unambiguous once the whole lot is accounted for. The handler
+/// therefore refuses - before touching anything - when the live balance plus what the dependent
+/// orders still hold is NOT the quantity the receipt actually accepted, i.e. material left the lot
+/// through a document outside that chain (a transfer, a sale, an external release, an adjustment).
+/// The refusal states exactly what stands in the way rather than guessing a business rule.
 /// </summary>
 public record CancelRawMessageCommand(Guid Id, string Reason) : IRequest<Unit>;
 
@@ -71,31 +76,36 @@ public class CancelRawMessageCommandHandler : IRequestHandler<CancelRawMessageCo
         if (snapshot.IsCancelled)
             throw new DomainException($"Raw receipt {snapshot.MessageNumber} is already cancelled.");
 
-        // 1. A receipt held by a Job Order is not merely a document - it is the material a
-        //    production order is going to run on. Reversing it now would leave that order
-        //    pointing at stock that does not exist, so it is refused with the exact count.
-        var allocations = await _db.RawAllocations.AsNoTracking()
-            .Where(a => a.RawMessageId == snapshot.Id)
-            .Select(a => a.ProductionOrderId)
-            .Distinct()
-            .CountAsync(cancellationToken);
-
-        if (allocations > 0)
-            throw new DomainException(
-                $"Raw receipt {snapshot.MessageNumber} is already allocated to {allocations} Job Order(s). " +
-                "Reverse or cancel those allocations first - a receipt whose material is held by production " +
-                "cannot be cancelled.");
+        // 1. A receipt held by a Job Order is not refused any more: the order is unwound first
+        //    (deliveries, ready goods, separates, stage progress and its raw issue), because a
+        //    cancellation that asks the operator to reverse five documents by hand is a broken
+        //    workflow. Every step is an append-only reversal and all of it lands in this one save.
+        var dependentOrderIds = await RawReceiptConsumptionReversal.DiscoverOrderIdsAsync(
+            _db, snapshot.Id, cancellationToken);
 
         // The reversal posts a new OUT row, so the warehouse must still accept movements.
         await WarehouseGuard.EnsureUsableForNewMovementAsync(
             _db, snapshot.WarehouseId, cancellationToken, "to reverse its stock movements");
 
         // H6: the reversal and any concurrent allocation/issue share the same lot locks, so a
-        // receipt can never be cancelled on a balance another session has already spent.
+        // receipt can never be cancelled on a balance another session has already spent. The
+        // ready-goods lots of every order being unwound are locked with the exact key shape the
+        // delivery and ready-goods paths use, so a delivery cannot interleave with its reversal.
         var lockKeys = snapshot.Lines
             .Select(l => StockLockKey.RawLot(snapshot.WarehouseId, l.ItemId, snapshot.CustomerId, snapshot.Id))
             .Distinct()
             .ToList();
+
+        if (dependentOrderIds.Count > 0)
+        {
+            var dependentOrders = await _db.ProductionOrders.AsNoTracking()
+                .Where(o => dependentOrderIds.Contains(o.Id))
+                .Select(o => new { o.Id, o.ItemId })
+                .ToListAsync(cancellationToken);
+
+            lockKeys.AddRange(dependentOrders.Select(o => StockLockKey.ReadyLot(o.ItemId, o.Id)));
+            lockKeys = lockKeys.Distinct().ToList();
+        }
 
         await using (await _stockLock.AcquireManyAsync(lockKeys, cancellationToken))
         {
@@ -106,9 +116,15 @@ public class CancelRawMessageCommandHandler : IRequestHandler<CancelRawMessageCo
             if (message.IsCancelled)
                 throw new DomainException($"Raw receipt {message.MessageNumber} is already cancelled.");
 
-            // Read under the lock, then compare each line's live balance with what the receipt
-            // actually accepted. Equality means "nothing has been taken from this lot" - only
-            // then is the reversal of the whole lot unambiguous.
+            // What the unwinding job orders give back to this receipt's lots. Previewed BEFORE any
+            // row is written, so a receipt that still cannot be reversed is refused with nothing
+            // posted - not refused after its orders were already unwound.
+            var rawReturnPreview = await RawReceiptConsumptionReversal.PreviewRawReturnAsync(
+                _db, dependentOrderIds, cancellationToken);
+
+            // Read under the lock, then compare each line's live balance plus what the dependent
+            // orders still hold with what the receipt actually accepted. Equality means the whole
+            // lot is accounted for - only then is the reversal of the receipt unambiguous.
             var reversals = new List<InventoryTransaction>();
             foreach (var line in message.Lines)
             {
@@ -133,7 +149,13 @@ public class CancelRawMessageCommandHandler : IRequestHandler<CancelRawMessageCo
                 var acceptedKg = line.AcceptedQuantityKg ?? 0m;
                 var acceptedMeter = line.AcceptedQuantityMeter ?? 0m;
 
-                if (remainingKg != acceptedKg || remainingMeter != acceptedMeter)
+                // The dependent orders are about to return what they still hold from this lot, so
+                // the balance they will leave behind is what must match the accepted quantity.
+                var released = rawReturnPreview.GetValueOrDefault((message.Id, line.ItemId));
+                var settledKg = remainingKg + released.Kg;
+                var settledMeter = remainingMeter + released.Meter;
+
+                if (settledKg != acceptedKg || settledMeter != acceptedMeter)
                 {
                     var consumers = rows.Where(t => t.Direction == TransactionDirection.Out)
                         .Select(t => t.SourceDocumentType)
@@ -144,10 +166,11 @@ public class CancelRawMessageCommandHandler : IRequestHandler<CancelRawMessageCo
 
                     throw new DomainException(
                         $"Raw receipt {message.MessageNumber} cannot be cancelled: material from it has already " +
-                        $"left the lot. Remaining balance is {remainingKg} KG / {remainingMeter} M against " +
-                        $"{acceptedKg} KG / {acceptedMeter} M accepted" +
+                        $"left the lot. Remaining balance is {remainingKg} KG / {remainingMeter} M, the related " +
+                        $"Job Orders still hold {released.Kg} KG / {released.Meter} M, and the receipt accepted " +
+                        $"{acceptedKg} KG / {acceptedMeter} M" +
                         (consumers.Count > 0 ? $" (used by: {string.Join(", ", consumers)})" : "") +
-                        ". Reverse the dependent document first, then cancel the receipt.");
+                        ". Reverse that consuming document first, then cancel the receipt.");
                 }
 
                 if (acceptedKg == 0m && acceptedMeter == 0m)
@@ -169,6 +192,11 @@ public class CancelRawMessageCommandHandler : IRequestHandler<CancelRawMessageCo
                     reversesTransactionId: original?.Id));
             }
 
+            // The chain is unwound from the customer back to the raw warehouse, and the receipt is
+            // reversed in the same unit of work: a cancellation can never leave production half-undone.
+            var unwound = await RawReceiptConsumptionReversal.ReverseAsync(
+                _db, dependentOrderIds, request.Reason, _currentUser.UserName, postingDate, cancellationToken);
+
             message.Cancel(request.Reason, _currentUser.UserName);
 
             foreach (var reversal in reversals)
@@ -181,7 +209,13 @@ public class CancelRawMessageCommandHandler : IRequestHandler<CancelRawMessageCo
                 {
                     status = RawMessageStatus.Cancelled.ToString(),
                     reversedLines = reversals.Count,
-                    warehouseId = message.WarehouseId
+                    warehouseId = message.WarehouseId,
+                    reversedOrders = unwound.ReversedOrders,
+                    reversedDeliveries = unwound.ReversedDeliveries,
+                    reversedReadyGoodsTransfers = unwound.ReversedReadyGoodsTransfers,
+                    releasedSeparates = unwound.ReleasedSeparates,
+                    returnedToReceiptKg = unwound.ReturnedKg,
+                    returnedToReceiptMeter = unwound.ReturnedMeter
                 }),
                 ipAddress: null,
                 reason: request.Reason));

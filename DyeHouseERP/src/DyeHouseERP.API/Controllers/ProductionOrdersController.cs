@@ -149,6 +149,18 @@ public class ProductionOrdersController : ControllerBase
         => Ok(await _mediator.Send(new CancelProductionOrderCommand(id, request.Reason)));
 
     /// <summary>
+    /// Reverses a Job Order AFTER production has started: unwinds its stage output,
+    /// ready goods (first/second grade and separates), linked deliveries and the
+    /// outstanding raw issue as append-only compensating rows, then cancels the
+    /// order. Nothing posted is edited or deleted (spec sections 9, 18, 24).
+    /// </summary>
+    [HttpPost("{id:guid}/reverse")]
+    [Authorize(Policy = PermissionPolicy.Prefix + Permissions.ProductionReverse)]
+    [ProducesResponseType(typeof(ProductionOrderDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ProductionOrderDto>> Reverse(Guid id, [FromBody] CancelProductionOrderRequest request)
+        => Ok(await _mediator.Send(new ReverseProductionOrderCommand(id, request.Reason)));
+
+    /// <summary>
     /// Pauses the order (موقوف مؤقتًا) and releases the user's chosen quantity of
     /// unused raw material back to the customer's own raw stock (spec section 19).
     /// The release is read from the ledger and bounded by what the NAMED lot still

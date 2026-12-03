@@ -1,5 +1,5 @@
 import { PropsWithChildren, forwardRef } from "react";
-import { Search } from "lucide-react";
+import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { AnimatedNumber, revealStyle, staggerDelay } from "./motion";
 
 /**
@@ -287,7 +287,7 @@ export const fmt = (value: number | string) =>
  */
 export function KpiCard({
   label, value, footnote, tone = "brand", icon, children,
-  revealIndex, delay, countUp = false
+  revealIndex, delay, countUp = false, trend
 }: {
   label: string; value: string | number; footnote?: string;
   tone?: Tone; icon?: React.ReactNode; children?: React.ReactNode;
@@ -297,6 +297,15 @@ export function KpiCard({
   delay?: number;
   /** Count the figure up from 0 on entry (headline stats only). */
   countUp?: boolean;
+  /**
+   * Change against the previous comparable period, as a percentage.
+   *
+   * Only supply this where the figure REALLY has a previous period to compare
+   * with - the backend must have supplied both windows. `percent: null` renders
+   * nothing, which is the correct answer when the prior period is empty: a
+   * "+100%" against zero would be an invented number.
+   */
+  trend?: { percent: number | null; label?: string };
 }) {
   const motion = revealIndex !== undefined || delay !== undefined;
   return (
@@ -318,6 +327,15 @@ export function KpiCard({
         {icon && <div className={`kpi-icon ${toneClass[tone]}`}>{icon}</div>}
       </div>
       {footnote && <div className="kpi-footnote truncate">{footnote}</div>}
+      {trend && trend.percent !== null && (
+        <div className="mt-2 flex min-w-0 items-center gap-1.5">
+          <span className={`chip ${trend.percent >= 0 ? "chip-success" : "chip-danger"}`}>
+            {trend.percent >= 0 ? <ArrowUp size={11} aria-hidden="true" /> : <ArrowDown size={11} aria-hidden="true" />}
+            <span className="ltr-nums">{`${Math.abs(trend.percent).toFixed(1)}%`}</span>
+          </span>
+          {trend.label && <span className="truncate text-2xs text-ink-subtle">{trend.label}</span>}
+        </div>
+      )}
       {children}
     </div>
   );

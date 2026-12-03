@@ -29,6 +29,12 @@ public static class Permissions
     /// posted stock document is a correction and must never be implied by the ability to receive.
     /// </summary>
     public const string RawReceiptCancel = "raw.receipt_cancel";
+    /// <summary>
+    /// Editing a posted raw receipt (its header and/or its line quantities). Its own right:
+    /// typing a receipt once is daily work, whereas changing what was already received and
+    /// booked into the ledger is a correction and must never be implied by <see cref="RawReceive"/>.
+    /// </summary>
+    public const string RawEdit = "raw.edit";
     public const string RawConsume = "raw.consume";
     public const string RawReturn = "raw.return";
     /// <summary>
@@ -37,12 +43,31 @@ public static class Permissions
     /// reversing a posted stock document is a correction and must never be implied by it.
     /// </summary>
     public const string RawReturnCancel = "raw.return_cancel";
+    /// <summary>
+    /// Editing a posted customer return's descriptive data and quantities after posting - posted as
+    /// compensating ledger rows, never by rewriting the original IN rows (append-only).
+    /// </summary>
+    public const string RawReturnEdit = "raw.return_edit";
     public const string RawExternalRelease = "raw.external_release";
     public const string RawTransfer = "raw.transfer";
+    /// <summary>
+    /// Cancelling a posted customer-to-customer transfer (wrong customer, item, lot or quantity).
+    /// A distinct right from <see cref="RawTransfer"/>: moving ownership is daily work, whereas
+    /// reversing a posted stock document is a correction and is never implied by it.
+    /// </summary>
+    public const string RawTransferCancel = "raw.transfer_cancel";
 
     public const string ProductionView = "production.view";
     public const string ProductionCreate = "production.create";
     public const string ProductionEdit = "production.edit";
+    /// <summary>
+    /// Reverses a Job Order AFTER production has started: unwinds its stage output,
+    /// ready-goods (first/second grade and separates) and raw issue as append-only
+    /// compensating rows, and cancels the order. Distinct from <see cref="ProductionEdit"/>
+    /// (which only cancels an order that never consumed material): this is a full
+    /// cascade and needs its own right.
+    /// </summary>
+    public const string ProductionReverse = "production.reverse";
     public const string ProductionExecuteStage = "production.execute_stage";
     public const string ProductionComplete = "production.complete";
     public const string ProductionReprocess = "production.reprocess";
@@ -65,6 +90,12 @@ public static class Permissions
     public const string InventoryEdit = "inventory.edit";
     public const string InventoryDelete = "inventory.delete";
     public const string InventoryAdjust = "inventory.adjust";
+    /// <summary>
+    /// Cancelling a posted stock adjustment (a correction that posts the opposite movement).
+    /// A distinct right from <see cref="InventoryAdjust"/>: the two together would let one user
+    /// post and silently reverse corrections with no second gate on the reversal itself.
+    /// </summary>
+    public const string InventoryAdjustmentCancel = "inventory.adjustment_cancel";
     /// <summary>Authorizes overriding the negative-stock block (spec section 18).</summary>
     public const string InventoryAllowNegativeStock = "inventory.allow_negative_stock";
     public const string InventoryApproveNegativeStock = "inventory.approve_negative_stock";
@@ -231,9 +262,9 @@ public static class Permissions
         Admin,
         CustomersView, CustomersCreate, CustomersEdit,
         ItemsView, ItemsCreate, ItemsEdit,
-        RawReceive, RawInspect, RawReceiptCancel, RawConsume, RawReturn, RawReturnCancel, RawExternalRelease, RawTransfer,
-        ProductionView, ProductionCreate, ProductionEdit, ProductionExecuteStage, ProductionComplete, ProductionReprocess, ProductionScrap, ProductionResume, ProductionIssueMaterialCancel, ProductionManageMachines, ProductionManageShifts,
-        InventoryView, InventoryEdit, InventoryDelete, InventoryAdjust, InventoryAllowNegativeStock, InventoryApproveNegativeStock,
+        RawReceive, RawInspect, RawReceiptCancel, RawEdit, RawConsume, RawReturn, RawReturnEdit, RawReturnCancel, RawExternalRelease, RawTransfer, RawTransferCancel,
+        ProductionView, ProductionCreate, ProductionEdit, ProductionReverse, ProductionExecuteStage, ProductionComplete, ProductionReprocess, ProductionScrap, ProductionResume, ProductionIssueMaterialCancel, ProductionManageMachines, ProductionManageShifts,
+        InventoryView, InventoryEdit, InventoryDelete, InventoryAdjust, InventoryAdjustmentCancel, InventoryAllowNegativeStock, InventoryApproveNegativeStock,
         ReadyView, ReadyTransfer, ReadyDeliver, ReadyEditPostApproval, ReadyReturnToRaw,
         InvoicesView, InvoicesCreate, InvoicesEdit, InvoicesIssue, InvoicesCancel,
         TreasuryView, TreasuryCreate, TreasuryCancel,

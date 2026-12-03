@@ -82,6 +82,15 @@ public class CustomerReturnsController : ControllerBase
     /// its IN rows are preserved and the stock it restored is taken back out with an equal-and-opposite
     /// OUT row, recorded with the reason and the user. Refused while that material has already been used.
     /// </summary>
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = PermissionPolicy.Prefix + Permissions.RawReturnEdit)]
+    [ProducesResponseType(typeof(CustomerReturnDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CustomerReturnDto>> Update(Guid id, [FromBody] UpdateCustomerReturnRequest request)
+        => Ok(await _mediator.Send(new UpdateCustomerReturnCommand(
+            id, request.ReturnDate, request.Reason, request.Notes, request.ReferenceDocument,
+            request.Ownership,
+            request.Lines.Select(l => new UpdateCustomerReturnLineInput(l.LineId, l.QuantityKg, l.QuantityMeter, l.Notes)).ToList())));
+
     [HttpPost("{id:guid}/cancel")]
     [Authorize(Policy = PermissionPolicy.Prefix + Permissions.RawReturnCancel)]
     [ProducesResponseType(typeof(CustomerReturnDto), StatusCodes.Status200OK)]
@@ -94,6 +103,20 @@ public class CustomerReturnsController : ControllerBase
 /// trail, so a corrected mistake is explainable later.
 /// </summary>
 public record CancelCustomerReturnRequest(string Reason);
+
+public record UpdateCustomerReturnLineRequest(
+    Guid LineId,
+    decimal? QuantityKg,
+    decimal? QuantityMeter,
+    string? Notes);
+
+public record UpdateCustomerReturnRequest(
+    DateTime ReturnDate,
+    string? Reason,
+    string? Notes,
+    string? ReferenceDocument,
+    DyeHouseERP.Domain.Enums.ReturnOwnership Ownership,
+    List<UpdateCustomerReturnLineRequest> Lines);
 
 /// <summary>
 /// Body of the "new Job Order from a return" request (spec section 33). The account choice is nullable

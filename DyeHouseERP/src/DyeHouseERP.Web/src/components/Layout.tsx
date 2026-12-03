@@ -3,14 +3,14 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AuthApi, SettingsApi } from "@/api/client";
 import { useI18n } from "@/i18n";
-import { useTheme, type Theme } from "@/components/ThemeProvider";
+import { useTheme } from "@/components/ThemeProvider";
 import RouteFallback from "@/components/RouteFallback";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import {
   LayoutDashboard, Users, Package, Warehouse,
   ClipboardList, Layers3, GitBranch, PackageCheck, Truck, Receipt,
   Wallet, FileBarChart, ScrollText, UserCog, Settings, LogOut, Factory,
-  FormInput, Ruler, BadgeDollarSign, LifeBuoy, Languages, ShieldCheck, PackageOpen,
+  FormInput, Ruler, BadgeDollarSign, LifeBuoy, ShieldCheck, PackageOpen,
   ShoppingCart, Banknote, Handshake, ClipboardCheck, Tags, Database,
   Menu, X, PanelLeftClose, PanelLeftOpen, Sun, Moon, Monitor,
   ChevronRight, ChevronLeft, ChevronDown, Search
@@ -341,7 +341,7 @@ export default function Layout() {
 
   const sidebarInner = (
     <>
-      <div className={`flex items-center gap-3 border-b border-line px-4 ${collapsed ? "py-4" : "py-4"}`}>
+      <div className="flex items-center gap-3 border-b border-line px-4 py-4">
         {settings?.logoDataUrl ? (
           <img
             src={settings.logoDataUrl}
@@ -370,68 +370,9 @@ export default function Layout() {
 
       {nav}
 
-      {/* ---------- language + user profile, pinned to the bottom ---------- */}
-      <div className="border-t border-line p-3">
-        {!collapsed ? (
-          <div className="rounded-2xl bg-surface-sunken p-2.5">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold on-brand">
-                {initials || <UserCog size={16} />}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-semibold text-ink">{displayName}</div>
-                <div className="truncate text-2xs text-ink-subtle">@{user?.username ?? "-"}</div>
-              </div>
-              <button
-                onClick={logout}
-                title={t("app.logout")}
-                aria-label={t("app.logout")}
-                className="btn btn-ghost btn-sm shrink-0"
-              >
-                <LogOut size={16} />
-              </button>
-            </div>
-
-            <div className="mt-2.5 flex items-center gap-2 border-t border-line pt-2.5">
-              <Languages size={14} className="shrink-0 text-ink-subtle" aria-hidden="true" />
-              <span className="text-2xs font-medium text-ink-subtle">{t("app.language")}</span>
-              <div className="ms-auto flex overflow-hidden rounded-lg border border-line bg-surface">
-                <button
-                  onClick={() => setLang("ar")}
-                  className={`px-2 py-1 text-2xs font-semibold transition-colors ${
-                    lang === "ar" ? "bg-brand-600 on-brand" : "text-ink-muted hover:bg-surface-sunken"
-                  }`}
-                  aria-pressed={lang === "ar"}
-                  aria-label={t("app.arabic", "Arabic")}
-                >
-                  ع
-                </button>
-                <button
-                  onClick={() => setLang("en")}
-                  className={`px-2 py-1 text-2xs font-semibold transition-colors ${
-                    lang === "en" ? "bg-brand-600 on-brand" : "text-ink-muted hover:bg-surface-sunken"
-                  }`}
-                  aria-pressed={lang === "en"}
-                  aria-label={t("app.english", "English")}
-                >
-                  EN
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-1">
-            <button
-              onClick={logout}
-              title={t("app.logout")}
-              aria-label={t("app.logout")}
-              className="btn btn-ghost btn-sm"
-            >
-              <LogOut size={16} />
-            </button>
-          </div>
-        )}
-      </div>
+      {/* The rail ends with navigation. The user, the language switch and the
+          appearance switch live in the top bar, as in the reference system, so
+          the rail has exactly one job and stays readable at icon width. */}
     </>
   );
 
@@ -439,7 +380,7 @@ export default function Layout() {
     <div className="flex h-screen w-full overflow-hidden bg-surface-sunken">
       {/* ---------- Desktop sidebar (persistent) ---------- */}
       <aside
-        className={`no-print hidden shrink-0 flex-col border-e border-line bg-surface transition-[width] duration-200 lg:flex ${
+        className={`rail no-print hidden shrink-0 flex-col border-e border-line transition-[width] duration-200 lg:flex ${
           collapsed ? "w-[76px]" : "w-[272px]"
         }`}
       >
@@ -457,7 +398,7 @@ export default function Layout() {
             aria-label={t("app.close", "Close")}
           />
           <aside
-            className="absolute inset-y-0 start-0 flex w-[272px] animate-drawer-in flex-col border-e border-line bg-surface shadow-pop"
+            className="rail absolute inset-y-0 start-0 flex w-[272px] animate-drawer-in flex-col border-e border-line shadow-pop"
             style={{ ["--slide-from" as string]: isRtl ? "100%" : "-100%" }}
             role="dialog"
             aria-modal="true"
@@ -470,32 +411,32 @@ export default function Layout() {
 
       {/* ---------- Main column ---------- */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print z-20 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-surface px-4 sm:px-6">
+        <header className="no-print sticky top-0 z-20 flex h-16 shrink-0 items-center gap-1.5 border-b border-line bg-surface px-3 sm:gap-3 sm:px-6">
           <button
             onClick={() => setDrawerOpen(true)}
-            className="btn btn-ghost btn-sm lg:hidden"
+            className="btn btn-ghost btn-sm shrink-0 lg:hidden"
             aria-label={t("app.menu", "Menu")}
           >
             <Menu size={20} />
           </button>
 
-          {/* Rail toggle (desktop only): lives in the top bar so the sidebar's
-              own footer belongs entirely to the user profile. */}
+          {/* Rail toggle (desktop only): lives in the top bar, so the sidebar is
+              purely navigation. */}
           <button
             onClick={toggleCollapsed}
-            className="btn btn-ghost btn-sm hidden lg:inline-flex"
+            className="btn btn-ghost btn-sm hidden shrink-0 lg:inline-flex"
             aria-label={collapsed ? t("app.expandMenu", "Expand menu") : t("app.collapseMenu", "Collapse menu")}
             title={collapsed ? t("app.expandMenu", "Expand menu") : t("app.collapseMenu", "Collapse menu")}
           >
             <CollapseIcon size={18} />
           </button>
 
-          <nav aria-label="breadcrumb" className="min-w-0 flex-1">
+          <nav aria-label="breadcrumb" className="hidden min-w-0 shrink-0 lg:block xl:max-w-[22rem]">
             <ol className="flex min-w-0 items-center gap-1.5 text-sm">
               {breadcrumb ? (
                 <>
-                  <li className="hidden shrink-0 text-ink-subtle sm:block">{t(breadcrumb.group!)}</li>
-                  <li className="hidden shrink-0 text-ink-subtle sm:block">
+                  <li className="hidden shrink-0 text-ink-subtle xl:block">{t(breadcrumb.group!)}</li>
+                  <li className="hidden shrink-0 text-ink-subtle xl:block">
                     <Chevron size={14} />
                   </li>
                   <li className="truncate font-semibold text-ink">{t(breadcrumb.item)}</li>
@@ -506,16 +447,41 @@ export default function Layout() {
             </ol>
           </nav>
 
-          <div className="flex shrink-0 items-center gap-2">
-            {/* Search is a jump-to-module control: it filters the existing nav
-                rather than querying the API, so it adds no backend surface. */}
-            <div className="hidden sm:block">
-              <NavSearch groups={navGroups} t={t} isRtl={isRtl} />
-            </div>
-            <div className="sm:hidden">
-              <NavSearch groups={navGroups} t={t} isRtl={isRtl} compact />
-            </div>
-            <ThemeToggle theme={theme} setTheme={setTheme} t={t} />
+          {/* Global search: a jump-to-module control over the existing nav, so it
+              adds no backend surface - but it gets the room a top bar search
+              needs instead of being squeezed against the settings controls. */}
+          <div className="min-w-0 flex-1">
+            <NavSearch groups={navGroups} t={t} isRtl={isRtl} />
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <Segmented
+              label={t("app.language", "Language")}
+              value={lang}
+              onChange={setLang}
+              options={[
+                { value: "ar", label: t("app.arabic", "Arabic"), content: "ع" },
+                { value: "en", label: t("app.english", "English"), content: "EN" }
+              ]}
+            />
+            <Segmented
+              label={t("theme.appearance", "Appearance")}
+              value={theme}
+              onChange={setTheme}
+              options={[
+                { value: "light", label: t("theme.light", "Light"), content: <Sun size={16} />, square: true },
+                { value: "dark", label: t("theme.dark", "Dark"), content: <Moon size={16} />, square: true },
+                { value: "system", label: t("theme.system", "System"), content: <Monitor size={16} />, square: true }
+              ]}
+            />
+            <UserMenu
+              displayName={displayName}
+              username={user?.username ?? "-"}
+              initials={initials}
+              isRtl={isRtl}
+              onLogout={logout}
+              t={t}
+            />
           </div>
         </header>
 
@@ -549,14 +515,11 @@ export default function Layout() {
 function NavSearch({
   groups,
   t,
-  isRtl,
-  compact = false
+  isRtl
 }: {
   groups: NavGroup[];
   t: (k: string, f?: string) => string;
   isRtl: boolean;
-  /** Phone width: a single icon button instead of the full field. */
-  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -578,35 +541,36 @@ function NavSearch({
   };
 
   return (
-    <div className="relative">
-      {compact ? (
-        <button
-          onClick={() => setOpen((v) => !v)}
-          className="btn btn-ghost btn-sm"
+    /* One instance for both widths: the field from `sm` up, a single icon button
+       below it. Rendering it twice meant two copies of the query and the open
+       state, so typing on a phone then rotating lost the search. */
+    <div className="relative ms-auto w-fit sm:ms-0 sm:w-full">
+      {/* The field is the trigger: focusing or typing opens the result panel,
+          so a module lookup costs one click instead of two. */}
+      <div className="search-field hidden w-full sm:flex">
+        <Search size={16} aria-hidden="true" className="search-icon" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          placeholder={t("app.searchPlaceholder", "Search modules")}
+          className="input"
           aria-label={t("app.search", "Search")}
-          title={t("app.search", "Search")}
-        >
-          <Search size={18} />
-        </button>
-      ) : (
-        /* The field is the trigger: focusing or typing opens the result panel,
-           so a module lookup costs one click instead of two. */
-        <div className="search-field w-52 lg:w-72">
-          <Search size={16} aria-hidden="true" className="search-icon" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setOpen(true);
-            }}
-            onFocus={() => setOpen(true)}
-            placeholder={t("app.searchPlaceholder", "Search modules")}
-            className="input"
-            aria-label={t("app.search", "Search")}
-          />
-        </div>
-      )}
+        />
+      </div>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="btn btn-ghost btn-sm sm:hidden"
+        aria-label={t("app.search", "Search")}
+        title={t("app.search", "Search")}
+      >
+        <Search size={18} />
+      </button>
 
       {open && (
         <>
@@ -618,17 +582,17 @@ function NavSearch({
             className="animate-pop-in absolute end-0 z-40 mt-2 w-72 rounded-2xl border border-line bg-surface p-2 shadow-pop"
             style={{ transformOrigin: isRtl ? "top left" : "top right" }}
           >
-            {compact && (
-              <input
-                autoFocus
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t("app.searchPlaceholder", "Search modules")}
-                className="input"
-                aria-label={t("app.search", "Search")}
-              />
-            )}
-            <ul className={`max-h-72 overflow-y-auto ${compact ? "mt-2" : ""}`}>
+            {/* Phone only: the trigger is a button there, so the panel carries
+                the field. It has no autoFocus - the button, not an invisible
+                input, is what opened the panel. */}
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("app.searchPlaceholder", "Search modules")}
+              className="input mb-2 sm:hidden"
+              aria-label={t("app.search", "Search")}
+            />
+            <ul className="max-h-72 overflow-y-auto">
               {results.length === 0 && (
                 <li className="px-2 py-3 text-center text-xs text-ink-subtle">
                   {t("app.noResults", "No results")}
@@ -654,42 +618,122 @@ function NavSearch({
   );
 }
 
-/* -------------------------------------------------------------- theme toggle */
-function ThemeToggle({
-  theme,
-  setTheme,
-  t
+/* ------------------------------------------------------- segmented control */
+/**
+ * The one shape behind both top-bar settings (language, appearance): a small
+ * group of mutually exclusive buttons. It replaced two near-identical toggles
+ * that differed only in their option list, so a third setting is now a call
+ * rather than a third copy of the same markup.
+ */
+function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange
 }: {
-  theme: Theme;
-  setTheme: (t: Theme) => void;
-  t: (k: string, f?: string) => string;
+  label: string;
+  value: T;
+  options: { value: T; label: string; content: React.ReactNode; square?: boolean }[];
+  onChange: (value: T) => void;
 }) {
-  const options: { value: Theme; icon: React.ReactNode; label: string }[] = [
-    { value: "light", icon: <Sun size={16} />, label: t("theme.light", "Light") },
-    { value: "dark", icon: <Moon size={16} />, label: t("theme.dark", "Dark") },
-    { value: "system", icon: <Monitor size={16} />, label: t("theme.system", "System") }
-  ];
-  const current = options.find((o) => o.value === theme)!;
-
   return (
-    <div className="flex items-center gap-0.5 rounded-xl bg-surface-sunken p-0.5">
-      {options.map((o) => (
+    <div className="seg-control" role="group" aria-label={label}>
+      {options.map((option) => (
         <button
-          key={o.value}
-          onClick={() => setTheme(o.value)}
-          className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
-            theme === o.value
-              ? "bg-surface text-brand-700 shadow-sm"
-              : "text-ink-subtle hover:text-ink"
+          key={option.value}
+          type="button"
+          onClick={() => onChange(option.value)}
+          className={`seg-btn ${option.square ? "w-8 px-0" : ""} ${
+            value === option.value ? "seg-btn-active" : ""
           }`}
-          aria-label={o.label}
-          aria-pressed={theme === o.value}
-          title={o.label}
+          aria-label={option.label}
+          aria-pressed={value === option.value}
+          title={option.label}
         >
-          {o.icon}
+          {option.content}
         </button>
       ))}
-      <span className="sr-only">{current.label}</span>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------- user menu */
+/**
+ * The signed-in user, top-right of the workspace. The profile and the sign-out
+ * action belong to the account, not to the navigation, so they are one control
+ * that opens a menu rather than two permanent buttons in the rail.
+ */
+function UserMenu({
+  displayName,
+  username,
+  initials,
+  isRtl,
+  onLogout,
+  t
+}: {
+  displayName: string;
+  username: string;
+  initials: string;
+  isRtl: boolean;
+  onLogout: () => void;
+  t: (k: string, f?: string) => string;
+}) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="flex items-center gap-2 rounded-xl border border-line bg-surface py-1 pe-2 ps-1 transition-colors hover:border-line-strong hover:bg-surface-sunken"
+      >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-2xs font-bold on-brand">
+          {initials || <UserCog size={15} />}
+        </span>
+        <span className="hidden min-w-0 text-start leading-tight sm:block">
+          <span className="block max-w-[9rem] truncate text-xs font-semibold text-ink">{displayName}</span>
+          <span className="block max-w-[9rem] truncate text-2xs text-ink-subtle">@{username}</span>
+        </span>
+        <ChevronDown size={14} className="hidden shrink-0 text-ink-subtle sm:block" />
+      </button>
+
+      {open && (
+        <>
+          <button className="fixed inset-0 z-30 cursor-default" onClick={() => setOpen(false)} aria-hidden="true" />
+          <div
+            role="menu"
+            className="animate-pop-in absolute end-0 z-40 mt-2 w-60 rounded-2xl border border-line bg-surface p-2 shadow-pop"
+            style={{ transformOrigin: isRtl ? "top left" : "top right" }}
+          >
+            <div className="border-b border-line px-2.5 pb-2.5 pt-1">
+              <div className="truncate text-sm font-semibold text-ink">{displayName}</div>
+              <div className="truncate text-2xs text-ink-subtle">@{username}</div>
+            </div>
+            <button
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onLogout();
+              }}
+              className="mt-1 flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-sm text-ink transition-colors hover:bg-danger-soft hover:text-danger-ink"
+            >
+              <LogOut size={16} />
+              {t("app.logout", "Sign out")}
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

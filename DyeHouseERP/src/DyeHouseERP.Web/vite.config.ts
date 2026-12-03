@@ -43,7 +43,7 @@ export default defineConfig({
      * any network-reachable deployment; this keeps the protection on and only
      * opens the two host suffixes the preview actually uses.
      */
-    allowedHosts: [".e2b.app", ".e2b.dev"],
+    allowedHosts: [".e2b.app", ".e2b.dev", ".agent37.app", ".freebuff.site"],
     proxy: {
       "/api": {
         target: "https://localhost:7100",
@@ -54,7 +54,7 @@ export default defineConfig({
   },
   // `vite preview` applies the same check, so keep the two in step.
   preview: {
-    allowedHosts: [".e2b.app", ".e2b.dev"]
+    allowedHosts: [".e2b.app", ".e2b.dev", ".agent37.app", ".freebuff.site"]
   },
   build: {
     /*

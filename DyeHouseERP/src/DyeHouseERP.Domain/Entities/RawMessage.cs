@@ -116,6 +116,21 @@ public class RawMessage : AuditableEntity
         return line.RecordRejection(rejectedKg, rejectedMeter);
     }
 
+    /// <summary>
+    /// Edits the header of a posted receipt - the receipt date and the general notes.
+    /// A receipt is a posted document, so this is a CORRECTION: the caller posts the
+    /// matching adjusting ledger row for any quantity that changes through
+    /// <see cref="RawMessageLine.Update"/> and never rewrites the original rows.
+    /// </summary>
+    public void UpdateDetails(DateTime receiptDate, string? notes)
+    {
+        if (IsCancelled)
+            throw new DomainException($"Raw receipt {MessageNumber} is cancelled and can no longer be edited.");
+
+        ReceiptDate = receiptDate;
+        Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+    }
+
     /// <summary>Whether any line of this message carries a recorded rejection (spec section 9).</summary>
     public bool HasRejections =>
         _lines.Any(l => l.RejectedQuantityKg is > 0 || l.RejectedQuantityMeter is > 0);
@@ -145,8 +160,7 @@ public class RawMessage : AuditableEntity
         CancelledAtUtc = DateTime.UtcNow;
     }
 
-    public void RecalculateStatus(bool hasRemainingBalance, bool hasAnyUsage)
-    {
+    public void RecalculateStatus(bool hasRemainingBalance, bool hasAnyUsage)    {
         // A cancelled receipt stays cancelled: a later return or allocation must never bring
         // it back to Open/PartiallyUsed, or reversed stock would become allocatable again.
         if (IsCancelled)
@@ -244,5 +258,45 @@ public class RawMessageLine : BaseEntity
         RejectedQuantityMeter = totalMeter > 0 ? totalMeter : null;
 
         return (addKg > 0 ? addKg : null, addMeter > 0 ? addMeter : null);
+    }
+
+    /// <summary>
+    /// Corrects the quantities and descriptive data of an already received line and returns
+    /// the DELTA per unit (<paramref name="QuantityKg"/> etc. minus what was there before),
+    /// so the caller posts exactly one adjusting ledger row instead of rewriting history.
+    /// A delta is positive for a newly recorded unit, negative for a removed one, and null
+    /// for a unit that did not change.
+    /// </summary>
+    public (decimal? Kg, decimal? Meter) Update(decimal? quantityKg, decimal? quantityMeter,
+        int? pieceCount, string? color, string? notes)
+    {
+        if (quantityKg is null && quantityMeter is null)
+            throw new DomainException("A raw receipt line must keep at least a KG quantity or a Meter quantity.");
+
+        if (quantityKg is <= 0 || quantityMeter is <= 0)
+            throw new DomainException("Quantities must be greater than zero - remove the unit instead of setting it to zero.");
+
+        if (quantityKg.HasValue && (RejectedQuantityKg ?? 0m) > quantityKg.Value)
+            throw new DomainException(
+                $"The received KG quantity cannot be reduced below the {RejectedQuantityKg} already rejected on this line.");
+
+        if (quantityMeter.HasValue && (RejectedQuantityMeter ?? 0m) > quantityMeter.Value)
+            throw new DomainException(
+                $"The received Meter quantity cannot be reduced below the {RejectedQuantityMeter} already rejected on this line.");
+
+        var deltaKg = quantityKg.HasValue
+            ? quantityKg.Value - (QuantityKg ?? 0m)
+            : (QuantityKg.HasValue ? -QuantityKg.Value : (decimal?)null);
+        var deltaMeter = quantityMeter.HasValue
+            ? quantityMeter.Value - (QuantityMeter ?? 0m)
+            : (QuantityMeter.HasValue ? -QuantityMeter.Value : (decimal?)null);
+
+        QuantityKg = quantityKg;
+        QuantityMeter = quantityMeter;
+        PieceCount = pieceCount;
+        Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        Color = string.IsNullOrWhiteSpace(color) ? null : color.Trim();
+
+        return (deltaKg == 0m ? null : deltaKg, deltaMeter == 0m ? null : deltaMeter);
     }
 }

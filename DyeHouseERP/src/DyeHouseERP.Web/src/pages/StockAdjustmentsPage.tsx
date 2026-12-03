@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AdjustmentType, ApprovalsApi, CustomersApi, ItemsApi, RawMessagesApi, StockAdjustmentsApi } from "@/api/client";
+import { AdjustmentType, ApprovalsApi, CustomersApi, ItemsApi, RawMessagesApi, StockAdjustmentsApi, type StockAdjustment } from "@/api/client";
 import { PageHeader, Card, Button, Input, Select, Badge } from "@/components/ui";
+import { CancelDocumentDialog } from "@/components/CancelDocumentDialog";
 import { ExportButtons } from "@/components/ExportButtons";
 import { StockAdjustmentsExports } from "@/api/exports";
 
@@ -19,6 +20,10 @@ export default function StockAdjustmentsPage() {
   const [error, setError] = useState<string | null>(null);
   const [negativeStockDetail, setNegativeStockDetail] = useState<{ shortage: number; reason: string } | null>(null);
   const [approvalRequested, setApprovalRequested] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "cancelled">("all");
+  const [cancelling, setCancelling] = useState<StockAdjustment | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   const { data: customers } = useQuery({ queryKey: ["customers", "active"], queryFn: () => CustomersApi.list({ activeOnly: true }) });
   const { data: items } = useQuery({ queryKey: ["items", "active"], queryFn: () => ItemsApi.list({ activeOnly: true }) });
@@ -28,6 +33,41 @@ export default function StockAdjustmentsPage() {
     enabled: !!customerId
   });
   const { data: adjustments, isLoading } = useQuery({ queryKey: ["stock-adjustments"], queryFn: () => StockAdjustmentsApi.list() });
+
+  const filteredAdjustments = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return (adjustments ?? []).filter((a) => {
+      if (statusFilter === "active" && a.isCancelled) return false;
+      if (statusFilter === "cancelled" && !a.isCancelled) return false;
+      if (!term) return true;
+      return [a.adjustmentNumber, a.customerCode, a.customerName, a.itemCode, a.itemName,
+        a.messageNumber, a.reason, a.createdBy]
+        .some((value) => (value ?? "").toString().toLowerCase().includes(term));
+    });
+  }, [adjustments, search, statusFilter]);
+
+  /**
+   * Cancelling posts the opposite ledger movement on the server and flips the document
+   * to Cancelled. Its recorded before/after figures are never rewritten, and every raw
+   * balance reader is invalidated so no screen keeps showing the corrected figure.
+   */
+  const cancelMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => StockAdjustmentsApi.cancel(id, reason),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["stock-adjustments"] });
+      qc.invalidateQueries({ queryKey: ["stock-traceability"] });
+      qc.invalidateQueries({ queryKey: ["raw-messages"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-summary"] });
+      qc.invalidateQueries({ queryKey: ["warehouse-overview"] });
+      qc.invalidateQueries({ queryKey: ["warehouse-movements"] });
+      qc.invalidateQueries({ queryKey: ["item-card"] });
+      qc.invalidateQueries({ queryKey: ["inventory-movements"] });
+      setCancelling(null);
+      setCancelError(null);
+    },
+    onError: (err: ApiErrorLike) =>
+      setCancelError(err?.response?.data?.title ?? "تعذر إلغاء التسوية")
+  });
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -40,6 +80,12 @@ export default function StockAdjustmentsPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["stock-adjustments"] });
       qc.invalidateQueries({ queryKey: ["stock-traceability"] });
+      qc.invalidateQueries({ queryKey: ["raw-messages"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-summary"] });
+      qc.invalidateQueries({ queryKey: ["warehouse-overview"] });
+      qc.invalidateQueries({ queryKey: ["warehouse-movements"] });
+      qc.invalidateQueries({ queryKey: ["item-card"] });
+      qc.invalidateQueries({ queryKey: ["inventory-movements"] });
       setShowForm(false);
       setQtyKg(""); setQtyMeter(""); setReason(""); setNotes(""); setError(null); setNegativeStockDetail(null);
       setApprovalRequested(null);
@@ -176,34 +222,111 @@ export default function StockAdjustmentsPage() {
         </Card>
       )}
 
-      <Card>
-        <table className="table">
-          <thead>
-            <tr>
-              <th>رقم التسوية</th>
-              <th>العميل</th>
-              <th>الصنف</th>
-              <th>النوع</th>
-              <th>قبل</th>
-              <th>بعد</th>
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading && <tr><td colSpan={6} className="px-4 py-6 text-center text-ink-subtle">جارٍ التحميل...</td></tr>}
-            {!isLoading && adjustments?.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-ink-subtle">لا توجد تسويات بعد</td></tr>}
-            {adjustments?.map((a) => (
-              <tr key={a.id} className="border-b border-line last:border-0 hover:bg-surface-sunken">
-                <td className="font-medium ltr-nums">{a.adjustmentNumber}</td>
-                <td>{a.customerCode}</td>
-                <td>{a.itemCode}</td>
-                <td><Badge tone={a.type === "Increase" ? "green" : "red"}>{a.type === "Increase" ? "زيادة" : "نقص"}</Badge></td>
-                <td className="ltr-nums">{a.quantityBeforeKg ?? a.quantityBeforeMeter ?? "-"}</td>
-                <td className="ltr-nums font-medium">{a.quantityAfterKg ?? a.quantityAfterMeter ?? "-"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <Card className="card-pad mb-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-0 flex-1 basis-56">
+            <label className="field-label">بحث</label>
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="رقم التسوية / العميل / الصنف / السبب"
+            />
+          </div>
+          <div className="w-44">
+            <label className="field-label">الحالة</label>
+            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}>
+              <option value="all">الكل</option>
+              <option value="active">سارية</option>
+              <option value="cancelled">ملغاة</option>
+            </Select>
+          </div>
+          <div className="ms-auto pb-2 text-xs text-ink-subtle">
+            <span className="ltr-nums font-semibold text-ink">{filteredAdjustments.length}</span> تسوية
+          </div>
+        </div>
       </Card>
+
+      <Card>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>رقم التسوية</th>
+                <th>التاريخ</th>
+                <th>العميل</th>
+                <th>الصنف</th>
+                <th>الرسالة</th>
+                <th>النوع</th>
+                <th>قبل</th>
+                <th>بعد</th>
+                <th>الحالة</th>
+                <th aria-label="إجراءات" />
+              </tr>
+            </thead>
+            <tbody>
+              {isLoading && <tr><td colSpan={10} className="px-4 py-6 text-center text-ink-subtle">جارٍ التحميل...</td></tr>}
+              {!isLoading && filteredAdjustments.length === 0 && (
+                <tr><td colSpan={10} className="px-4 py-6 text-center text-ink-subtle">لا توجد تسويات مطابقة</td></tr>
+              )}
+              {filteredAdjustments.map((a) => (
+                <tr key={a.id} className={`border-b border-line last:border-0 hover:bg-surface-sunken ${a.isCancelled ? "opacity-70" : ""}`}>
+                  <td className="font-medium ltr-nums">{a.adjustmentNumber}</td>
+                  <td className="ltr-nums text-ink-muted">{a.adjustmentDate.slice(0, 10)}</td>
+                  <td>
+                    <span className="ltr-nums">{a.customerCode}</span>
+                    <span className="block text-2xs text-ink-subtle">{a.customerName}</span>
+                  </td>
+                  <td>
+                    <span className="ltr-nums">{a.itemCode}</span>
+                    <span className="block text-2xs text-ink-subtle">{a.itemName}</span>
+                  </td>
+                  <td className="ltr-nums">{a.messageNumber}</td>
+                  <td><Badge tone={a.type === "Increase" ? "green" : "red"}>{a.type === "Increase" ? "زيادة" : "نقص"}</Badge></td>
+                  <td className="ltr-nums">{a.quantityBeforeKg ?? a.quantityBeforeMeter ?? "-"}</td>
+                  <td className="ltr-nums font-medium">{a.quantityAfterKg ?? a.quantityAfterMeter ?? "-"}</td>
+                  <td>
+                    {a.isCancelled ? (
+                      <span title={a.cancellationReason ?? undefined}>
+                        <Badge tone="danger">ملغاة</Badge>
+                        {a.cancelledBy && (
+                          <span className="mt-1 block text-2xs text-ink-subtle">{a.cancelledBy}</span>
+                        )}
+                      </span>
+                    ) : (
+                      <Badge tone="success">سارية</Badge>
+                    )}
+                  </td>
+                  <td className="text-end">
+                    {!a.isCancelled && (
+                      <Button variant="ghost" size="sm" onClick={() => { setCancelError(null); setCancelling(a); }}>
+                        إلغاء
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <CancelDocumentDialog
+        open={cancelling !== null}
+        title="إلغاء تسوية مخزون"
+        documentNumber={cancelling?.adjustmentNumber ?? ""}
+        description={
+          `ستُعكس التسوية بحركة مخزنية معاكسة على رصيد «${cancelling?.customerCode ?? ""}» ` +
+          `للصنف «${cancelling?.itemCode ?? ""}». يبقى المستند وأرقامه قبل/بعد كما سُجّلت للمراجعة.`
+        }
+        pending={cancelMutation.isPending}
+        error={cancelError}
+        onClose={() => { if (!cancelMutation.isPending) { setCancelling(null); setCancelError(null); } }}
+        onConfirm={(reason) => {
+          if (!cancelling) return;
+          setCancelError(null);
+          cancelMutation.mutate({ id: cancelling.id, reason });
+        }}
+      />
     </>
   );
 }

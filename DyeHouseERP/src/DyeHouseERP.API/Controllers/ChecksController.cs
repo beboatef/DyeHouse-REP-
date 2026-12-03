@@ -66,6 +66,14 @@ public class ChecksController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
     }
 
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = PermissionPolicy.Prefix + Permissions.ChecksEdit)]
+    [ProducesResponseType(typeof(CheckDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CheckDto>> Update(Guid id, [FromBody] UpdateCheckRequest request)
+        => Ok(await _mediator.Send(new UpdateCheckCommand(
+            id, request.CheckNumber, request.BankName, request.Amount, request.IssueDate, request.DueDate,
+            request.Issuer, request.Currency, request.BranchName, request.CustomerReference, request.Notes)));
+
     [HttpPost("{id:guid}/confirm-receipt")]
     [Authorize(Policy = PermissionPolicy.Prefix + Permissions.ChecksEdit)]
     public async Task<ActionResult<CheckDto>> ConfirmReceipt(Guid id, [FromBody] MovementDateRequest? request)
@@ -193,6 +201,18 @@ public class ChecksController : ControllerBase
 }
 
 public record ReasonRequest(string Reason, DateTime? MovementDate = null);
+
+public record UpdateCheckRequest(
+    string CheckNumber,
+    string BankName,
+    decimal Amount,
+    DateTime IssueDate,
+    DateTime DueDate,
+    string Issuer,
+    string Currency = "EGP",
+    string? BranchName = null,
+    string? CustomerReference = null,
+    string? Notes = null);
 public record MovementDateRequest(DateTime? MovementDate = null);
 public record EndorseCheckRequest(Guid SupplierId, DateTime? MovementDate = null, string? Reason = null);
 

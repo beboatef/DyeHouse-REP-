@@ -54,4 +54,15 @@ public class StockAdjustmentsController : ControllerBase
         var result = await _mediator.Send(command);
         return CreatedAtAction(nameof(Get), new { }, result);
     }
+
+    /// <summary>
+    /// Cancels a posted adjustment: the document stays and the opposite movement is posted.
+    /// A reason is mandatory and is stored on the document.
+    /// </summary>
+    [HttpPost("{id:guid}/cancel")]
+    [Authorize(Policy = PermissionPolicy.Prefix + Permissions.InventoryAdjustmentCancel)]
+    public async Task<ActionResult<StockAdjustmentDto>> Cancel(Guid id, [FromBody] CancelStockAdjustmentRequest body)
+        => Ok(await _mediator.Send(new CancelStockAdjustmentCommand(id, body.Reason)));
 }
+
+public record CancelStockAdjustmentRequest(string Reason);

@@ -79,6 +79,16 @@ export default function CustomerReturnsPage() {
   const [cancelReason, setCancelReason] = useState("");
   const [cancelError, setCancelError] = useState<string | null>(null);
 
+  // Post-posting edit: descriptive data + quantity corrections posted as compensating rows.
+  const [editFor, setEditFor] = useState<string | null>(null);
+  const [editReturnDate, setEditReturnDate] = useState("");
+  const [editReason, setEditReason] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [editReferenceDocument, setEditReferenceDocument] = useState("");
+  const [editOwnership, setEditOwnership] = useState<ReturnOwnership>("CustomerOwned");
+  const [editLines, setEditLines] = useState<Record<string, { kg: string; meter: string; notes: string }>>({});
+  const [editError, setEditError] = useState<string | null>(null);
+
   const { data: returns, isLoading, error } = useQuery({
     queryKey: ["customer-returns", filterCustomerId, fromDate, toDate, search],
     queryFn: () => CustomerReturnsApi.list({
@@ -168,6 +178,59 @@ export default function CustomerReturnsPage() {
     },
     onError: (err) => setCancelError(errorMessage(err, t("common.error")))
   });
+
+  const editMutation = useMutation({
+    mutationFn: (input: { id: string }) => {
+      const ret = (returns ?? []).find((r) => r.id === input.id)!;
+      return CustomerReturnsApi.update(input.id, {
+        returnDate: editReturnDate,
+        reason: editReason.trim() || null,
+        notes: editNotes.trim() || null,
+        referenceDocument: editReferenceDocument.trim() || null,
+        ownership: editOwnership,
+        lines: ret.lines.map((l) => {
+          const draft = editLines[l.id] ?? { kg: "", meter: "", notes: "" };
+          return {
+            lineId: l.id,
+            quantityKg: draft.kg ? Number(draft.kg) : undefined,
+            quantityMeter: draft.meter ? Number(draft.meter) : undefined,
+            notes: draft.notes.trim() || undefined
+          };
+        })
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["customer-returns"] });
+      qc.invalidateQueries({ queryKey: ["raw-messages"] });
+      qc.invalidateQueries({ queryKey: ["stock-traceability"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-summary"] });
+      setEditFor(null);
+      setEditError(null);
+    },
+    onError: (err) => setEditError(errorMessage(err, t("common.error")))
+  });
+
+  const openEditReturn = (ret: CustomerReturn) => {
+    if (editFor === ret.id) { setEditFor(null); return; }
+    setEditFor(ret.id);
+    setEditReturnDate(ret.returnDate.slice(0, 10));
+    setEditReason(ret.reason ?? "");
+    setEditNotes(ret.notes ?? "");
+    setEditReferenceDocument(ret.referenceDocument ?? "");
+    setEditOwnership(ret.ownership);
+    setEditLines(Object.fromEntries(ret.lines.map((l) => [l.id, {
+      kg: l.quantityKg != null ? String(l.quantityKg) : "",
+      meter: l.quantityMeter != null ? String(l.quantityMeter) : "",
+      notes: l.notes ?? ""
+    }])));
+    setEditError(null);
+  };
+
+  const setEditLine = (lineId: string, patch: Partial<{ kg: string; meter: string; notes: string }>) =>
+    setEditLines((prev) => ({
+      ...prev,
+      [lineId]: { ...(prev[lineId] ?? { kg: "", meter: "", notes: "" }), ...patch }
+    }));
 
   /**
    * Raises an independent Job Order from a return. Refused locally when the account is not chosen,
@@ -564,6 +627,72 @@ export default function CustomerReturnsPage() {
                               </div>
                               <div className="mt-1" dir="auto">{ret.cancellationReason}</div>
                             </div>
+                          ) : editFor === ret.id ? (
+                            <div className="mx-3 mb-3 rounded-lg border border-line bg-surface-sunken p-4">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-sm font-semibold">{t("common.edit", "تعديل")}</span>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+                                <div>
+                                  <label className="field-label">{t("returns.returnDate", "تاريخ المرتجع")}</label>
+                                  <Input type="date" value={editReturnDate} onChange={(e) => setEditReturnDate(e.target.value)} />
+                                </div>
+                                <div>
+                                  <label className="field-label">{t("returns.reason", "السبب")}</label>
+                                  <Input value={editReason} onChange={(e) => setEditReason(e.target.value)} />
+                                </div>
+                                <div>
+                                  <label className="field-label">{t("returns.referenceDocument", "المستند المرجعي")}</label>
+                                  <Input value={editReferenceDocument} onChange={(e) => setEditReferenceDocument(e.target.value)} />
+                                </div>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                                <div>
+                                  <label className="field-label">{t("common.notes")}</label>
+                                  <Input value={editNotes} onChange={(e) => setEditNotes(e.target.value)} />
+                                </div>
+                                <div>
+                                  <label className="field-label">{t("returns.ownership", "الملكية")}</label>
+                                  <Select value={editOwnership} onChange={(e) => setEditOwnership(e.target.value as ReturnOwnership)}>
+                                    <option value="CustomerOwned">{t("returns.customerOwned", "مملوك للعميل")}</option>
+                                    <option value="FactoryOwned">{t("returns.factoryOwned", "مملوك للمصنع")}</option>
+                                  </Select>
+                                </div>
+                              </div>
+                              <div className="mt-3 space-y-2">
+                                {ret.lines.map((l) => {
+                                  const draft = editLines[l.id] ?? { kg: "", meter: "", notes: "" };
+                                  return (
+                                    <div key={l.id} className="grid grid-cols-1 items-end gap-3 rounded-xl bg-surface/70 p-3 sm:grid-cols-4">
+                                      <div className="text-sm text-ink">{l.itemCode} — {l.itemName}</div>
+                                      <div>
+                                        <label className="field-label">{t("common.qtyKg", "كمية كغ")}</label>
+                                        <Input type="number" step="0.001" min="0" value={draft.kg}
+                                          onChange={(e) => setEditLine(l.id, { kg: e.target.value })} />
+                                      </div>
+                                      <div>
+                                        <label className="field-label">{t("common.qtyMeter", "كمية متر")}</label>
+                                        <Input type="number" step="0.001" min="0" value={draft.meter}
+                                          onChange={(e) => setEditLine(l.id, { meter: e.target.value })} />
+                                      </div>
+                                      <div>
+                                        <label className="field-label">{t("common.notes")}</label>
+                                        <Input value={draft.notes}
+                                          onChange={(e) => setEditLine(l.id, { notes: e.target.value })} />
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                              <div className="flex items-center gap-2 mt-3">
+                                <Button variant="secondary" disabled={editMutation.isPending || !editReturnDate}
+                                  onClick={() => editMutation.mutate({ id: ret.id })}>
+                                  {editMutation.isPending ? t("common.saving") : t("common.save")}
+                                </Button>
+                                <Button variant="ghost" onClick={() => setEditFor(null)}>{t("common.cancel")}</Button>
+                                {editError && <span className="form-error">{editError}</span>}
+                              </div>
+                            </div>
                           ) : cancelFor === ret.id ? (
                             <div className="mx-3 mb-3 rounded-lg border border-danger/30 bg-danger-soft/60 p-4">
                               <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
@@ -593,6 +722,12 @@ export default function CustomerReturnsPage() {
                             </div>
                           ) : (
                             <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
+                              <Button
+                                variant="ghost"
+                                onClick={() => openEditReturn(ret)}
+                              >
+                                {t("common.edit", "تعديل")}
+                              </Button>
                               <Button
                                 variant="ghost"
                                 onClick={() => { setCancelFor(ret.id); setCancelReason(""); setCancelError(null); }}

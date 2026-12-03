@@ -47,7 +47,11 @@ public class GetCustomerTransfersQueryHandler : IRequestHandler<GetCustomerTrans
             Reason = t.Reason,
             Notes = t.Notes,
             CreatedBy = t.CreatedBy,
-            CreatedAtUtc = t.CreatedAtUtc
+            CreatedAtUtc = t.CreatedAtUtc,
+            IsCancelled = t.IsCancelled,
+            CancellationReason = t.CancellationReason,
+            CancelledBy = t.CancelledBy,
+            CancelledAtUtc = t.CancelledAtUtc
         }).ToList();
     }
 }

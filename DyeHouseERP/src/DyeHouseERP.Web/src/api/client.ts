@@ -496,6 +496,18 @@ export const CustomerReturnsApi = {
    */
   cancel: (id: string, reason: string) =>
     api.post<CustomerReturn>(`/customer-returns/${id}/cancel`, { reason }).then((r) => r.data),
+  /**
+   * Corrects a posted return. Descriptive data is updated on the document and quantity changes are
+   * posted as compensating ledger rows - the original IN rows are never rewritten (append-only).
+   */
+  update: (id: string, body: {
+    returnDate: string;
+    reason?: string | null;
+    notes?: string | null;
+    referenceDocument?: string | null;
+    ownership: string;
+    lines: { lineId: string; quantityKg?: number; quantityMeter?: number; notes?: string }[];
+  }) => api.put<CustomerReturn>(`/customer-returns/${id}`, body).then((r) => r.data),
 
   /**
    * Raises an INDEPENDENT Job Order from this return by issuing the returned material through the
@@ -604,7 +616,16 @@ export const RawMessagesApi = {
     notes?: string;
     lines: { itemId: string; quantityKg?: number; quantityMeter?: number; pieceCount?: number; color?: string; notes?: string }[];
     requestId?: string | null;
-  }) => api.post<RawMessage>("/raw-messages", body).then((r) => r.data),
+  }  ) => api.post<RawMessage>("/raw-messages", body).then((r) => r.data),
+  /**
+   * Corrects a posted receipt. The backend posts the difference as adjusting ledger rows, so
+   * an edit is never a rewrite: the receipt keeps its number and its original IN rows.
+   */
+  update: (id: string, body: {
+    receiptDate: string;
+    notes?: string;
+    lines: { lineId: string; quantityKg?: number; quantityMeter?: number; pieceCount?: number; color?: string; notes?: string }[];
+  }) => api.put<RawMessage>(`/raw-messages/${id}`, body).then((r) => r.data),
   recordInspection: (
     id: string,
     body: {
@@ -890,6 +911,13 @@ export const ProductionOrdersApi = {
    */
   cancel: (id: string, reason: string) =>
     api.post<ProductionOrder>(`/production-orders/${id}/cancel`, { reason }).then((r) => r.data),
+  /**
+   * Reverses a Job Order AFTER production has started: unwinds stage output, ready goods
+   * (first/second grade and separates), linked deliveries and the outstanding raw issue as
+   * append-only compensating rows, then cancels the order. Requires `production.reverse`.
+   */
+  reverse: (id: string, reason: string) =>
+    api.post<ProductionOrder>(`/production-orders/${id}/reverse`, { reason }).then((r) => r.data),
   /** Completing requires a reason: it is recorded on the order (a zero-output close must be explainable). */
   complete: (id: string, reason: string) =>
     api.post<ProductionOrder>(`/production-orders/${id}/complete`, { reason }).then((r) => r.data)
@@ -1017,6 +1045,11 @@ export interface CustomerTransfer {
   notes: string | null;
   createdBy: string;
   createdAtUtc: string;
+  /** True once cancelled: the document stays, both ledger legs are reversed. */
+  isCancelled: boolean;
+  cancellationReason: string | null;
+  cancelledBy: string | null;
+  cancelledAtUtc: string | null;
 }
 
 export const CustomerTransfersApi = {
@@ -1025,7 +1058,13 @@ export const CustomerTransfersApi = {
   create: (body: {
     fromCustomerId: string; toCustomerId: string; rawMessageId: string; itemId: string;
     quantityKg?: number; quantityMeter?: number; reason: string; notes?: string;
-  }) => api.post<CustomerTransfer>("/customer-transfers", body).then((r) => r.data)
+  }) => api.post<CustomerTransfer>("/customer-transfers", body).then((r) => r.data),
+  /**
+   * Cancels a posted transfer. The document is kept and both its ledger legs are
+   * reversed with new, equal-and-opposite rows - never deleted, never edited.
+   */
+  cancel: (id: string, reason: string) =>
+    api.post<CustomerTransfer>(`/customer-transfers/${id}/cancel`, { reason }).then((r) => r.data)
 };
 
 // ---------------- Stock Adjustments ----------------
@@ -1056,6 +1095,11 @@ export interface StockAdjustment {
   approvedBy: string | null;
   createdBy: string;
   createdAtUtc: string;
+  /** True once cancelled: the document stays, the opposite movement is posted. */
+  isCancelled: boolean;
+  cancellationReason: string | null;
+  cancelledBy: string | null;
+  cancelledAtUtc: string | null;
 }
 
 export const StockAdjustmentsApi = {
@@ -1064,7 +1108,10 @@ export const StockAdjustmentsApi = {
   create: (body: {
     customerId: string; itemId: string; rawMessageId: string; type: AdjustmentType;
     quantityKg?: number; quantityMeter?: number; reason: string; notes?: string; approvedBy?: string;
-  }) => api.post<StockAdjustment>("/stock-adjustments", body).then((r) => r.data)
+  }) => api.post<StockAdjustment>("/stock-adjustments", body).then((r) => r.data),
+  /** Cancels a posted adjustment by posting the opposite movement; the document is kept. */
+  cancel: (id: string, reason: string) =>
+    api.post<StockAdjustment>(`/stock-adjustments/${id}/cancel`, { reason }).then((r) => r.data)
 };
 
 // ---------------- Materials / Chemicals ----------------
@@ -1093,7 +1140,13 @@ export const MaterialsApi = {
   create: (body: {
     code: string; name: string; unit: MaterialUnit; purchasePrice: number;
     kind?: MaterialKind; reorderLevel?: number;
-  }) => api.post<Material>("/materials", body).then((r) => r.data)
+  }) => api.post<Material>("/materials", body).then((r) => r.data),
+  /** Name, purchase price and reorder level only - the code and kind are fixed. */
+  update: (id: string, body: { name: string; purchasePrice: number; reorderLevel?: number | null }) =>
+    api.put<Material>(`/materials/${id}`, body).then((r) => r.data),
+  /** Deactivation is the delete substitute: referenced materials are retired, never removed. */
+  setActive: (id: string, isActive: boolean) =>
+    api.post<Material>(`/materials/${id}/active`, { isActive }).then((r) => r.data)
 };
 
 export interface MaterialTransfer {
@@ -2650,6 +2703,14 @@ export const ChecksApi = {
     api.post<Check>(`/checks/${id}/return`, { reason }).then((r) => r.data),
   cancel: (id: string, reason: string) =>
     api.post<Check>(`/checks/${id}/cancel`, { reason }).then((r) => r.data),
+  /**
+   * Corrects a check's descriptive data (bank, amount, dates, issuer, reference, notes). Refused
+   * once the instrument is final (cleared or cancelled).
+   */
+  update: (id: string, body: {
+    checkNumber: string; bankName: string; amount: number; issueDate: string; dueDate: string;
+    issuer: string; currency?: string; branchName?: string; customerReference?: string; notes?: string;
+  }) => api.put<Check>(`/checks/${id}`, body).then((r) => r.data),
   exportExcel: (params?: { direction?: CheckDirection; status?: CheckStatus; overdueOnly?: boolean }) => {
     const query = new URLSearchParams();
     if (params?.direction) query.set("direction", params.direction);

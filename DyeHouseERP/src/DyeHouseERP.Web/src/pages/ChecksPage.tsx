@@ -43,6 +43,11 @@ export default function ChecksPage() {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editFor, setEditFor] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({
+    checkNumber: "", bankName: "", amount: "", issueDate: today(), dueDate: today(),
+    issuer: "", currency: "EGP", branchName: "", customerReference: "", notes: ""
+  });
 
   const [incomingForm, setIncomingForm] = useState(false);
   const [outgoingForm, setOutgoingForm] = useState(false);
@@ -81,6 +86,45 @@ export default function ChecksPage() {
     qc.invalidateQueries({ queryKey: ["checks"] });
     qc.invalidateQueries({ queryKey: ["checks-summary"] });
   };
+
+  const openEditCheck = (c: Check) => {
+    if (editFor === c.id) { setEditFor(null); return; }
+    setEditFor(c.id);
+    setEditForm({
+      checkNumber: c.checkNumber,
+      bankName: c.bankName,
+      amount: String(c.amount),
+      issueDate: c.issueDate.slice(0, 10),
+      dueDate: c.dueDate.slice(0, 10),
+      issuer: c.issuer,
+      currency: c.currency,
+      branchName: c.branchName ?? "",
+      customerReference: c.customerReference ?? "",
+      notes: c.notes ?? ""
+    });
+    setError(null);
+  };
+
+  const editMutation = useMutation({
+    mutationFn: () => ChecksApi.update(editFor!, {
+      checkNumber: editForm.checkNumber,
+      bankName: editForm.bankName,
+      amount: Number(editForm.amount),
+      issueDate: editForm.issueDate,
+      dueDate: editForm.dueDate,
+      issuer: editForm.issuer,
+      currency: editForm.currency,
+      branchName: editForm.branchName || undefined,
+      customerReference: editForm.customerReference || undefined,
+      notes: editForm.notes || undefined
+    }),
+    onSuccess: () => {
+      refresh();
+      setEditFor(null);
+      setError(null);
+    },
+    onError
+  });
 
   const registerCustomer = useMutation({
     mutationFn: () =>
@@ -346,6 +390,9 @@ export default function ChecksPage() {
                 <button className="btn-link" onClick={() => setExpanded(expanded === check.id ? null : check.id)}>
                   {t("checks.history")}
                 </button>
+                <button className="btn-link" onClick={() => openEditCheck(check)}>
+                  {t("common.edit", "تعديل")}
+                </button>
               </div>
             </div>
 
@@ -454,6 +501,61 @@ export default function ChecksPage() {
                   </>
                 )}
                 <span className="text-2xs text-ink-subtle w-full mt-1">{t("checks.transferNote")} · {t("checks.clearNote")}</span>
+              </div>
+            )}
+
+            {editFor === check.id && (
+              <div className="mt-3 pt-3 border-t border-line space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="field-label">{t("checks.checkNumber")}</label>
+                    <Input value={editForm.checkNumber} onChange={(e) => setEditForm({ ...editForm, checkNumber: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="field-label">{t("checks.bank")}</label>
+                    <Input value={editForm.bankName} onChange={(e) => setEditForm({ ...editForm, bankName: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="field-label">{t("checks.amount")}</label>
+                    <Input type="number" step="0.001" min="0" value={editForm.amount} onChange={(e) => setEditForm({ ...editForm, amount: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="field-label">{t("checks.issueDate")}</label>
+                    <Input type="date" value={editForm.issueDate} onChange={(e) => setEditForm({ ...editForm, issueDate: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="field-label">{t("checks.dueDate")}</label>
+                    <Input type="date" value={editForm.dueDate} onChange={(e) => setEditForm({ ...editForm, dueDate: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="field-label">{t("checks.issuer")}</label>
+                    <Input value={editForm.issuer} onChange={(e) => setEditForm({ ...editForm, issuer: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="field-label">{t("checks.currency")}</label>
+                    <Input value={editForm.currency} onChange={(e) => setEditForm({ ...editForm, currency: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="field-label">{t("checks.branch")}</label>
+                    <Input value={editForm.branchName} onChange={(e) => setEditForm({ ...editForm, branchName: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="field-label">{t("checks.customerReference")}</label>
+                    <Input value={editForm.customerReference} onChange={(e) => setEditForm({ ...editForm, customerReference: e.target.value })} />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="field-label">{t("common.notes")}</label>
+                    <Input value={editForm.notes} onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })} />
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="secondary" disabled={editMutation.isPending || !editForm.checkNumber || !editForm.bankName || !editForm.amount}
+                    onClick={() => editMutation.mutate()}>
+                    {editMutation.isPending ? t("common.saving") : t("common.save")}
+                  </Button>
+                  <Button variant="ghost" onClick={() => setEditFor(null)}>{t("common.cancel")}</Button>
+                  {error && <span className="form-error">{error}</span>}
+                </div>
               </div>
             )}
 

@@ -42,6 +42,10 @@ export default function ProductionOrderDetailPage() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [reverseOpen, setReverseOpen] = useState(false);
+  const [reverseReason, setReverseReason] = useState("");
+  const [reverseError, setReverseError] = useState<string | null>(null);
+  const [reverseCancelRaw, setReverseCancelRaw] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [editValues, setEditValues] = useState({
@@ -77,6 +81,25 @@ export default function ProductionOrderDetailPage() {
     onError: (err: ApiErrorLike) => setCancelError(errorMessage(err, t("common.error")))
   });
 
+  const reverseMutation = useMutation({
+    mutationFn: () => ProductionOrdersApi.reverse(id!, reverseReason.trim()),
+    onSuccess: async () => {
+      invalidate();
+      if (reverseCancelRaw && order?.rawAllocations?.length) {
+        const rawIds = Array.from(new Set(order.rawAllocations.map((a) => a.rawMessageId)));
+        for (const rid of rawIds) {
+          try { await RawMessagesApi.cancel(rid, reverseReason.trim()); }
+          catch { /* the raw message may already be cancelled or not fully accounted; leave it */ }
+        }
+        qc.invalidateQueries({ queryKey: ["raw-messages"] });
+        qc.invalidateQueries({ queryKey: ["dashboard-summary"] });
+        qc.invalidateQueries({ queryKey: ["stock-traceability"] });
+      }
+      setReverseOpen(false); setReverseReason(""); setReverseError(null); setReverseCancelRaw(false);
+    },
+    onError: (err: ApiErrorLike) => setReverseError(errorMessage(err, t("common.error")))
+  });
+
   if (isLoading || !order) return <Card className="card-pad text-center text-ink-subtle">جارٍ التحميل...</Card>;
 
   // The ordinary cancellation ("unused raw material return") only covers cases A and B:
@@ -85,6 +108,7 @@ export default function ProductionOrderDetailPage() {
   // offer the action that would fail; it explains the situation instead.
   const productionStarted = order.hasProductionStarted;
   const canCancel = !productionStarted && order.status !== "Completed" && order.status !== "Cancelled";
+  const canReverse = productionStarted && order.status !== "Cancelled";
   const cancelBlockedByProduction = productionStarted && order.status !== "Cancelled";
   // Descriptive/scheduling edits are allowed while the order is open; the identity (customer/item),
   // the requested quantity, posted ledger rows, recorded stage output and approved costs never change here.
@@ -149,6 +173,40 @@ export default function ProductionOrderDetailPage() {
       {cancelBlockedByProduction && (
         <Card className="card-pad mb-6">
           <p className="text-2xs text-ink-subtle">{t("po.cancelBlockedStarted")}</p>
+        </Card>
+      )}
+
+      {canReverse && (
+        <Card className="card-pad mb-6">
+          {!reverseOpen ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-2xs text-ink-subtle">{t("po.reverseHint")}</p>
+              <Button variant="ghost" size="sm" onClick={() => setReverseOpen(true)}>{t("po.reverseOrder")}</Button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-2xs text-ink-subtle">{t("po.reverseHint")}</p>
+              <Field label={t("po.cancelReason")}>
+                <Input value={reverseReason} onChange={(e) => setReverseReason(e.target.value)} />
+              </Field>
+              <label className="flex items-center gap-2 text-2xs text-ink-subtle">
+                <input type="checkbox" checked={reverseCancelRaw} onChange={(e) => setReverseCancelRaw(e.target.checked)} />
+                {t("po.reverseCancelRaw", "إلغاء رسالة الخام المرتبطة (إن كانت محاسبة بالكامل)")}
+              </label>
+              {reverseError && <p className="form-error">{reverseError}</p>}
+              <div className="flex gap-2">
+                <Button
+                  disabled={reverseReason.trim() === "" || reverseMutation.isPending}
+                  onClick={() => reverseMutation.mutate()}
+                >
+                  {t("po.confirmReverse")}
+                </Button>
+                <Button variant="secondary" onClick={() => { setReverseOpen(false); setReverseReason(""); setReverseError(null); }}>
+                  {t("common.close")}
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
       )}
 

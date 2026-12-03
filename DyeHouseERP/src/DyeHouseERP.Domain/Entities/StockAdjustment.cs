@@ -1,5 +1,6 @@
 using DyeHouseERP.Domain.Common;
 using DyeHouseERP.Domain.Enums;
+using DyeHouseERP.Domain.Exceptions;
 
 namespace DyeHouseERP.Domain.Entities;
 
@@ -30,6 +31,15 @@ public class StockAdjustment : AuditableEntity
     public string Reason { get; private set; } = string.Empty;
     public string? Notes { get; private set; }
     public string? ApprovedBy { get; private set; }
+
+    // ---- cancellation (correction of a posted adjustment) -----------------
+    // The adjustment itself stays immutable (it is Locked on creation); a wrong
+    // adjustment is cancelled with a reason and the caller posts the opposite
+    // ledger row, so the balance history keeps both the mistake and its reversal.
+    public bool IsCancelled { get; private set; }
+    public string? CancellationReason { get; private set; }
+    public string? CancelledBy { get; private set; }
+    public DateTime? CancelledAtUtc { get; private set; }
 
     private StockAdjustment() { } // EF Core
 
@@ -66,5 +76,26 @@ public class StockAdjustment : AuditableEntity
         CreatedAtUtc = DateTime.UtcNow;
 
         Lock(); // finalized the moment it's created - corrections need a NEW adjustment, never an edit
+    }
+
+    /// <summary>
+    /// Cancels a posted adjustment and hands the stock effect back to the caller,
+    /// which posts the opposite ledger row. Only a second cancellation is refused -
+    /// the figures themselves are never rewritten, so "before/after" stays a record
+    /// of what was actually posted at the time.
+    /// </summary>
+    public void Cancel(string reason, string cancelledBy)
+    {
+        if (IsCancelled)
+            throw new DomainException("This stock adjustment is already cancelled.");
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("A cancellation reason is required.", nameof(reason));
+
+        IsCancelled = true;
+        CancellationReason = reason.Trim();
+        CancelledBy = cancelledBy;
+        CancelledAtUtc = DateTime.UtcNow;
+        ModifiedBy = cancelledBy;
+        ModifiedAtUtc = DateTime.UtcNow;
     }
 }

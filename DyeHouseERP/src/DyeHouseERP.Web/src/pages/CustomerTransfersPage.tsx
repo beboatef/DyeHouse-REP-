@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApprovalsApi, CustomersApi, CustomerTransfersApi, ItemsApi, RawMessagesApi } from "@/api/client";
-import { PageHeader, Card, Button, Input, Select } from "@/components/ui";
+import { ApprovalsApi, CustomersApi, CustomerTransfersApi, ItemsApi, RawMessagesApi, type CustomerTransfer } from "@/api/client";
+import { PageHeader, Card, Button, Input, Select, Badge } from "@/components/ui";
+import { CancelDocumentDialog } from "@/components/CancelDocumentDialog";
 import { ExportButtons } from "@/components/ExportButtons";
 import { CustomerTransfersExports } from "@/api/exports";
 
@@ -19,6 +20,10 @@ export default function CustomerTransfersPage() {
   const [error, setError] = useState<string | null>(null);
   const [negativeStockDetail, setNegativeStockDetail] = useState<{ shortage: number; reason: string } | null>(null);
   const [approvalRequested, setApprovalRequested] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "cancelled">("all");
+  const [cancelling, setCancelling] = useState<CustomerTransfer | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   const { data: customers } = useQuery({ queryKey: ["customers", "active"], queryFn: () => CustomersApi.list({ activeOnly: true }) });
   const { data: items } = useQuery({ queryKey: ["items", "active"], queryFn: () => ItemsApi.list({ activeOnly: true }) });
@@ -28,6 +33,45 @@ export default function CustomerTransfersPage() {
     enabled: !!fromCustomerId
   });
   const { data: transfers, isLoading } = useQuery({ queryKey: ["customer-transfers"], queryFn: () => CustomerTransfersApi.list() });
+
+  // Local filtering over the loaded list: the transfers endpoint has no search
+  // parameter, and adding one server-side would cost a round trip per keystroke
+  // for a list that is already fully loaded.
+  const filteredTransfers = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return (transfers ?? []).filter((tr) => {
+      if (statusFilter === "active" && tr.isCancelled) return false;
+      if (statusFilter === "cancelled" && !tr.isCancelled) return false;
+      if (!term) return true;
+      return [tr.transferNumber, tr.fromCustomerCode, tr.fromCustomerName, tr.toCustomerCode,
+        tr.toCustomerName, tr.itemCode, tr.itemName, tr.messageNumber, tr.reason]
+        .some((value) => (value ?? "").toString().toLowerCase().includes(term));
+    });
+  }, [transfers, search, statusFilter]);
+
+  /**
+   * Cancelling posts the two reversing ledger rows on the server and flips the
+   * document to Cancelled. Everything that reads raw balances is invalidated, so the
+   * warehouse screen, the traceability card and the dashboard refetch instead of
+   * showing a stale quantity.
+   */
+  const cancelMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => CustomerTransfersApi.cancel(id, reason),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["customer-transfers"] });
+      qc.invalidateQueries({ queryKey: ["stock-traceability"] });
+      qc.invalidateQueries({ queryKey: ["raw-messages"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-summary"] });
+      qc.invalidateQueries({ queryKey: ["warehouse-overview"] });
+      qc.invalidateQueries({ queryKey: ["warehouse-movements"] });
+      qc.invalidateQueries({ queryKey: ["item-card"] });
+      qc.invalidateQueries({ queryKey: ["inventory-movements"] });
+      setCancelling(null);
+      setCancelError(null);
+    },
+    onError: (err: ApiErrorLike) =>
+      setCancelError(err?.response?.data?.title ?? "تعذر إلغاء التحويل")
+  });
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -40,6 +84,12 @@ export default function CustomerTransfersPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["customer-transfers"] });
       qc.invalidateQueries({ queryKey: ["stock-traceability"] });
+      qc.invalidateQueries({ queryKey: ["raw-messages"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-summary"] });
+      qc.invalidateQueries({ queryKey: ["warehouse-overview"] });
+      qc.invalidateQueries({ queryKey: ["warehouse-movements"] });
+      qc.invalidateQueries({ queryKey: ["item-card"] });
+      qc.invalidateQueries({ queryKey: ["inventory-movements"] });
       setShowForm(false);
       setQtyKg(""); setQtyMeter(""); setReason(""); setNotes(""); setError(null); setNegativeStockDetail(null);
       setApprovalRequested(null);
@@ -194,37 +244,115 @@ export default function CustomerTransfersPage() {
         </Card>
       )}
 
-      <Card>
-        <table className="table">
-          <thead>
-            <tr>
-              <th>رقم التحويل</th>
-              <th>من</th>
-              <th>إلى</th>
-              <th>الصنف</th>
-              <th>الرسالة</th>
-              <th>الكمية</th>
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading && <tr><td colSpan={6} className="px-4 py-6 text-center text-ink-subtle">جارٍ التحميل...</td></tr>}
-            {!isLoading && transfers?.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-ink-subtle">لا توجد تحويلات بعد</td></tr>}
-            {transfers?.map((t) => (
-              <tr key={t.id} className="border-b border-line last:border-0 hover:bg-surface-sunken">
-                <td className="font-medium ltr-nums">{t.transferNumber}</td>
-                <td>{t.fromCustomerCode}</td>
-                <td>{t.toCustomerCode}</td>
-                <td>{t.itemCode}</td>
-                <td className="ltr-nums">{t.messageNumber}</td>
-                <td className="ltr-nums">
-                  {t.quantityKg != null && `${t.quantityKg} كجم `}
-                  {t.quantityMeter != null && `${t.quantityMeter} م`}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <Card className="card-pad mb-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-0 flex-1 basis-56">
+            <label className="field-label">بحث</label>
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="رقم التحويل / العميل / الصنف / الرسالة / السبب"
+            />
+          </div>
+          <div className="w-44">
+            <label className="field-label">الحالة</label>
+            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}>
+              <option value="all">الكل</option>
+              <option value="active">سارية</option>
+              <option value="cancelled">ملغاة</option>
+            </Select>
+          </div>
+          <div className="ms-auto pb-2 text-xs text-ink-subtle">
+            <span className="ltr-nums font-semibold text-ink">{filteredTransfers.length}</span> تحويل
+          </div>
+        </div>
       </Card>
+
+      <Card>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>رقم التحويل</th>
+                <th>التاريخ</th>
+                <th>من</th>
+                <th>إلى</th>
+                <th>الصنف</th>
+                <th>الرسالة</th>
+                <th>الكمية</th>
+                <th>الحالة</th>
+                <th aria-label="إجراءات" />
+              </tr>
+            </thead>
+            <tbody>
+              {isLoading && <tr><td colSpan={9} className="px-4 py-6 text-center text-ink-subtle">جارٍ التحميل...</td></tr>}
+              {!isLoading && filteredTransfers.length === 0 && (
+                <tr><td colSpan={9} className="px-4 py-6 text-center text-ink-subtle">لا توجد تحويلات مطابقة</td></tr>
+              )}
+              {filteredTransfers.map((t) => (
+                <tr key={t.id} className={`border-b border-line last:border-0 hover:bg-surface-sunken ${t.isCancelled ? "opacity-70" : ""}`}>
+                  <td className="font-medium ltr-nums">{t.transferNumber}</td>
+                  <td className="ltr-nums text-ink-muted">{t.transferDate.slice(0, 10)}</td>
+                  <td>
+                    <span className="ltr-nums">{t.fromCustomerCode}</span>
+                    <span className="block text-2xs text-ink-subtle">{t.fromCustomerName}</span>
+                  </td>
+                  <td>
+                    <span className="ltr-nums">{t.toCustomerCode}</span>
+                    <span className="block text-2xs text-ink-subtle">{t.toCustomerName}</span>
+                  </td>
+                  <td>
+                    <span className="ltr-nums">{t.itemCode}</span>
+                    <span className="block text-2xs text-ink-subtle">{t.itemName}</span>
+                  </td>
+                  <td className="ltr-nums">{t.messageNumber}</td>
+                  <td className="ltr-nums">
+                    {t.quantityKg != null && `${t.quantityKg} كجم `}
+                    {t.quantityMeter != null && `${t.quantityMeter} م`}
+                  </td>
+                  <td>
+                    {t.isCancelled ? (
+                      <span title={t.cancellationReason ?? undefined}>
+                        <Badge tone="danger">ملغى</Badge>
+                        {t.cancelledBy && (
+                          <span className="mt-1 block text-2xs text-ink-subtle">{t.cancelledBy}</span>
+                        )}
+                      </span>
+                    ) : (
+                      <Badge tone="success">سارٍ</Badge>
+                    )}
+                  </td>
+                  <td className="text-end">
+                    {!t.isCancelled && (
+                      <Button variant="ghost" size="sm" onClick={() => { setCancelError(null); setCancelling(t); }}>
+                        إلغاء
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <CancelDocumentDialog
+        open={cancelling !== null}
+        title="إلغاء تحويل خام بين العملاء"
+        documentNumber={cancelling?.transferNumber ?? ""}
+        description={
+          `سيُعكَس التحويل بحركتين متعاكستين: تخرج الكمية من رصيد «${cancelling?.toCustomerCode ?? ""}» ` +
+          `وتعود إلى رصيد «${cancelling?.fromCustomerCode ?? ""}». يبقى المستند وسجل حركاته كاملًا للمراجعة.`
+        }
+        pending={cancelMutation.isPending}
+        error={cancelError}
+        onClose={() => { if (!cancelMutation.isPending) { setCancelling(null); setCancelError(null); } }}
+        onConfirm={(reason) => {
+          if (!cancelling) return;
+          setCancelError(null);
+          cancelMutation.mutate({ id: cancelling.id, reason });
+        }}
+      />
     </>
   );
 }

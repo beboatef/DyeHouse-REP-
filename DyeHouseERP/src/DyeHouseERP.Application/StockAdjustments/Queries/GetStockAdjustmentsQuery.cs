@@ -33,7 +33,9 @@ public class GetStockAdjustmentsQueryHandler : IRequestHandler<GetStockAdjustmen
             Type = a.Type, QuantityBeforeKg = a.QuantityBeforeKg, QuantityBeforeMeter = a.QuantityBeforeMeter,
             AdjustmentQuantityKg = a.AdjustmentQuantityKg, AdjustmentQuantityMeter = a.AdjustmentQuantityMeter,
             QuantityAfterKg = a.QuantityAfterKg, QuantityAfterMeter = a.QuantityAfterMeter,
-            Reason = a.Reason, Notes = a.Notes, ApprovedBy = a.ApprovedBy, CreatedBy = a.CreatedBy, CreatedAtUtc = a.CreatedAtUtc
+            Reason = a.Reason, Notes = a.Notes, ApprovedBy = a.ApprovedBy, CreatedBy = a.CreatedBy, CreatedAtUtc = a.CreatedAtUtc,
+            IsCancelled = a.IsCancelled, CancellationReason = a.CancellationReason,
+            CancelledBy = a.CancelledBy, CancelledAtUtc = a.CancelledAtUtc
         }).ToList();
     }
 }

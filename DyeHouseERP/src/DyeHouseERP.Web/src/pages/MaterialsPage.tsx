@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   MaterialIssuesApi, MaterialPreparationsApi, MaterialsApi, MaterialTransfersApi, MaterialUnit,
+  type Material,
   ProductionOrdersApi, ProductionStagesApi, PurchasesApi, WarehousesApi
 } from "@/api/client";
 import { PageHeader, Card, Button, Input, Select, Badge } from "@/components/ui";
@@ -87,12 +88,66 @@ function MaterialMasterTab() {
   const [name, setName] = useState("");
   const [unit, setUnit] = useState<MaterialUnit>("KG");
   const [purchasePrice, setPurchasePrice] = useState("");
+  const [reorderLevel, setReorderLevel] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const { data: materials, isLoading } = useQuery({ queryKey: ["materials"], queryFn: () => MaterialsApi.list() });
-  const createMutation = useMutation({
-    mutationFn: () => MaterialsApi.create({ code, name, unit, purchasePrice: Number(purchasePrice || 0) }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["materials"] }); setShowForm(false); setCode(""); setName(""); setPurchasePrice(""); }
+
+  const resetForm = () => {
+    setEditingId(null); setCode(""); setName(""); setUnit("KG");
+    setPurchasePrice(""); setReorderLevel(""); setError(null);
+  };
+
+  /**
+   * One form for both create and edit: an existing material is loaded into it, and
+   * only the fields the domain allows to change are offered (the code is the key
+   * every document refers to, and the kind decides which store already holds its
+   * movements - both are fixed after creation).
+   */
+  const saveMutation = useMutation({
+    mutationFn: () =>
+      editingId
+        ? MaterialsApi.update(editingId, {
+            name,
+            purchasePrice: Number(purchasePrice || 0),
+            reorderLevel: reorderLevel.trim() === "" ? null : Number(reorderLevel)
+          })
+        : MaterialsApi.create({
+            code, name, unit,
+            purchasePrice: Number(purchasePrice || 0),
+            reorderLevel: reorderLevel.trim() === "" ? undefined : Number(reorderLevel)
+          }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["materials"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-summary"] });
+      setShowForm(false);
+      resetForm();
+    },
+    onError: (err: ApiErrorLike) =>
+      setError(err?.response?.data?.title ?? "تعذر حفظ المادة")
   });
+
+  const toggleActiveMutation = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => MaterialsApi.setActive(id, isActive),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["materials"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-summary"] });
+    },
+    onError: (err: ApiErrorLike) =>
+      setError(err?.response?.data?.title ?? "تعذر تغيير حالة المادة")
+  });
+
+  const startEdit = (material: Material) => {
+    setEditingId(material.id);
+    setCode(material.code);
+    setName(material.name);
+    setUnit(material.unit);
+    setPurchasePrice(String(material.purchasePrice));
+    setReorderLevel(material.reorderLevel != null ? String(material.reorderLevel) : "");
+    setError(null);
+    setShowForm(true);
+  };
 
   return (
     <>
@@ -101,7 +156,14 @@ function MaterialMasterTab() {
           excel={{ action: MaterialsExports.excel }}
           pdf={{ action: MaterialsExports.pdf }}
         />
-        <Button onClick={() => setShowForm((s) => !s)}>{showForm ? "إلغاء" : "+ مادة جديدة"}</Button>
+        <Button
+          onClick={() => {
+            if (showForm) { setShowForm(false); resetForm(); }
+            else { resetForm(); setShowForm(true); }
+          }}
+        >
+          {showForm ? "إلغاء" : "+ مادة جديدة"}
+        </Button>
       </div>
 
       <ImportPanel
@@ -112,39 +174,80 @@ function MaterialMasterTab() {
       />
       {showForm && (
         <Card className="card-pad mb-6">
-          <form className="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end" onSubmit={(e) => { e.preventDefault(); createMutation.mutate(); }}>
-            <div><label className="field-label">الكود</label><Input value={code} onChange={(e) => setCode(e.target.value)} required /></div>
-            <div><label className="field-label">الاسم</label><Input value={name} onChange={(e) => setName(e.target.value)} required /></div>
-            <div>
-              <label className="field-label">الوحدة</label>
-              <Select value={unit} onChange={(e) => setUnit(e.target.value as MaterialUnit)}>
-                <option value="KG">كجم</option><option value="Gram">جرام</option><option value="Liter">لتر</option>
-              </Select>
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); setError(null); saveMutation.mutate(); }}>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="card-title">{editingId ? "تعديل مادة" : "مادة جديدة"}</h3>
+              {editingId && (
+                <span className="text-2xs text-ink-subtle">
+                  الكود والنوع لا يتغيران بعد الإنشاء - كل مستند وحركة يشيران إلى الكود الحالي
+                </span>
+              )}
             </div>
-            <div><label className="field-label">سعر الشراء</label><Input type="number" step="0.0001" min="0" value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} /></div>
-            <Button type="submit" disabled={createMutation.isPending}>حفظ</Button>
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-4 items-end">
+              <div>
+                <label className="field-label">الكود</label>
+                <Input value={code} onChange={(e) => setCode(e.target.value)} required disabled={editingId !== null} />
+              </div>
+              <div><label className="field-label">الاسم</label><Input value={name} onChange={(e) => setName(e.target.value)} required /></div>
+              <div>
+                <label className="field-label">الوحدة</label>
+                <Select value={unit} onChange={(e) => setUnit(e.target.value as MaterialUnit)} disabled={editingId !== null}>
+                  <option value="KG">كجم</option><option value="Gram">جرام</option><option value="Liter">لتر</option>
+                </Select>
+              </div>
+              <div><label className="field-label">سعر الشراء</label><Input type="number" step="0.0001" min="0" value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} /></div>
+              <div>
+                <label className="field-label">حد إعادة الطلب</label>
+                <Input type="number" step="0.001" min="0" value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} placeholder="اختياري" />
+              </div>
+            </div>
+            <p className="field-hint">حد إعادة الطلب فارغًا يعني «غير مراقب» - لا يُعامل كصفر ولا تُنبَّه المادة قبل أن تصل إليه.</p>
+            <div className="flex items-center gap-2">
+              <Button type="submit" disabled={saveMutation.isPending}>{saveMutation.isPending ? "جارٍ الحفظ..." : "حفظ"}</Button>
+              {editingId && <Button variant="secondary" type="button" onClick={() => { setShowForm(false); resetForm(); }}>إلغاء التعديل</Button>}
+            </div>
+            {error && <p className="form-error">{error}</p>}
           </form>
         </Card>
       )}
       <Card>
-        <table className="table">
-          <thead><tr>
-            <th>الكود</th><th>الاسم</th>
-            <th>النوع</th><th>الوحدة</th><th>سعر الشراء</th><th>الرصيد الحالي</th>
-          </tr></thead>
-          <tbody>
-            {isLoading && <tr><td colSpan={6} className="px-4 py-6 text-center text-ink-subtle">جارٍ التحميل...</td></tr>}
-            {materials?.map((m) => (
-              <tr key={m.id} className="border-b border-line last:border-0 hover:bg-surface-sunken">
-                <td className="font-medium ltr-nums">{m.code}</td><td>{m.name}</td>
-                <td><Badge tone="gray">{m.kind === "OperatingSupply" ? "مستلزمات تشغيل" : "كيماويات إنتاج"}</Badge></td>
-                <td><Badge tone="blue">{m.unit}</Badge></td>
-                <td className="ltr-nums">{m.purchasePrice}</td>
-                <td className="ltr-nums font-semibold">{m.currentBalance} {m.unit}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr>
+              <th>الكود</th><th>الاسم</th>
+              <th>النوع</th><th>الوحدة</th><th>سعر الشراء</th><th>حد الطلب</th>
+              <th>الرصيد الحالي</th><th>الحالة</th><th aria-label="إجراءات" />
+            </tr></thead>
+            <tbody>
+              {isLoading && <tr><td colSpan={9} className="px-4 py-6 text-center text-ink-subtle">جارٍ التحميل...</td></tr>}
+              {!isLoading && materials?.length === 0 && (
+                <tr><td colSpan={9} className="px-4 py-6 text-center text-ink-subtle">لا توجد مواد بعد</td></tr>
+              )}
+              {materials?.map((m) => (
+                <tr key={m.id} className={`border-b border-line last:border-0 hover:bg-surface-sunken ${m.isActive ? "" : "opacity-70"}`}>
+                  <td className="font-medium ltr-nums">{m.code}</td><td>{m.name}</td>
+                  <td><Badge tone="gray">{m.kind === "OperatingSupply" ? "مستلزمات تشغيل" : "كيماويات إنتاج"}</Badge></td>
+                  <td><Badge tone="blue">{m.unit}</Badge></td>
+                  <td className="ltr-nums">{m.purchasePrice}</td>
+                  <td className="ltr-nums text-ink-muted">{m.reorderLevel ?? "—"}</td>
+                  <td className="ltr-nums font-semibold">{m.currentBalance} {m.unit}</td>
+                  <td><Badge tone={m.isActive ? "green" : "gray"}>{m.isActive ? "نشط" : "موقوف"}</Badge></td>
+                  <td className="text-end whitespace-nowrap">
+                    <button type="button" className="btn-link" onClick={() => startEdit(m)}>تعديل</button>
+                    <button
+                      type="button"
+                      className="btn-link"
+                      disabled={toggleActiveMutation.isPending}
+                      onClick={() => toggleActiveMutation.mutate({ id: m.id, isActive: !m.isActive })}
+                    >
+                      {m.isActive ? "إيقاف" : "تنشيط"}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
     </>
   );

@@ -1,4 +1,5 @@
 using DyeHouseERP.Domain.Common;
+using DyeHouseERP.Domain.Exceptions;
 
 namespace DyeHouseERP.Domain.Entities;
 
@@ -25,6 +26,16 @@ public class CustomerTransfer : AuditableEntity
     public bool ApprovalRequired { get; private set; }
     public string? ApprovedBy { get; private set; }
     public DateTime? ApprovedAtUtc { get; private set; }
+
+    // ---- cancellation (correction of a posted transfer) -------------------
+    // A transfer is a posted stock document, so it is never deleted and never
+    // edited in place: cancelling it records who/why here and the caller posts
+    // equal-and-opposite ledger rows. This state is what the lists, the reports
+    // and the UI read to show the document as reversed.
+    public bool IsCancelled { get; private set; }
+    public string? CancellationReason { get; private set; }
+    public string? CancelledBy { get; private set; }
+    public DateTime? CancelledAtUtc { get; private set; }
 
     private CustomerTransfer() { } // EF Core
 
@@ -57,5 +68,29 @@ public class CustomerTransfer : AuditableEntity
         ApprovedAtUtc = approvalRequired ? DateTime.UtcNow : null;
         CreatedBy = createdBy;
         CreatedAtUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Cancels a posted transfer (wrong customer, item, lot, quantity or reason).
+    ///
+    /// The document is kept and flipped to Cancelled; the stock effect is undone by
+    /// the caller posting the two compensating ledger rows. There is deliberately no
+    /// downstream "already used" guard here: whether the reversal is safe is a ledger
+    /// question, and the caller checks it against the live balance inside the stock
+    /// lock instead of refusing the user outright.
+    /// </summary>
+    public void Cancel(string reason, string cancelledBy)
+    {
+        if (IsCancelled)
+            throw new DomainException("This customer transfer is already cancelled.");
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException("A cancellation reason is required.", nameof(reason));
+
+        IsCancelled = true;
+        CancellationReason = reason.Trim();
+        CancelledBy = cancelledBy;
+        CancelledAtUtc = DateTime.UtcNow;
+        ModifiedBy = cancelledBy;
+        ModifiedAtUtc = DateTime.UtcNow;
     }
 }

@@ -34,6 +34,18 @@ public class MaterialsController : ControllerBase
         return CreatedAtAction(nameof(Get), new { }, result);
     }
 
+    /// <summary>Edits the name, purchase price and reorder level. The code and kind are fixed.</summary>
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = PermissionPolicy.Prefix + Permissions.ItemsEdit)]
+    public async Task<ActionResult<MaterialDto>> Update(Guid id, [FromBody] UpdateMaterialRequest body)
+        => Ok(await _mediator.Send(new UpdateMaterialCommand(id, body.Name, body.PurchasePrice, body.ReorderLevel)));
+
+    /// <summary>Deactivation is the delete substitute: referenced materials are retired, never removed.</summary>
+    [HttpPost("{id:guid}/active")]
+    [Authorize(Policy = PermissionPolicy.Prefix + Permissions.ItemsEdit)]
+    public async Task<ActionResult<MaterialDto>> SetActive(Guid id, [FromBody] SetMaterialActiveRequest body)
+        => Ok(await _mediator.Send(new SetMaterialActiveCommand(id, body.IsActive)));
+
     // ------------------------------------------- export / import (spec section 38)
 
     /// <summary>Materials/chemicals list as Excel or PDF, honouring the same filters as GET.</summary>
@@ -209,3 +221,7 @@ public class MaterialPreparationsController : ControllerBase
 }
 
 public record CancelMaterialIssueRequest(string Reason);
+
+public record UpdateMaterialRequest(string Name, decimal PurchasePrice, decimal? ReorderLevel);
+
+public record SetMaterialActiveRequest(bool IsActive);

@@ -54,4 +54,15 @@ public class CustomerTransfersController : ControllerBase
         var result = await _mediator.Send(command);
         return CreatedAtAction(nameof(Get), new { }, result);
     }
+
+    /// <summary>
+    /// Cancels a posted transfer: the document stays and both ledger legs are reversed
+    /// with equal-and-opposite rows. A reason is mandatory and is stored on the document.
+    /// </summary>
+    [HttpPost("{id:guid}/cancel")]
+    [Authorize(Policy = PermissionPolicy.Prefix + Permissions.RawTransferCancel)]
+    public async Task<ActionResult<CustomerTransferDto>> Cancel(Guid id, [FromBody] CancelCustomerTransferRequest body)
+        => Ok(await _mediator.Send(new CancelCustomerTransferCommand(id, body.Reason)));
 }
+
+public record CancelCustomerTransferRequest(string Reason);

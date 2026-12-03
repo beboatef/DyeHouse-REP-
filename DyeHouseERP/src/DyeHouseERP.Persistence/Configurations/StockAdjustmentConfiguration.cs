@@ -18,6 +18,8 @@ public class StockAdjustmentConfiguration : IEntityTypeConfiguration<StockAdjust
         builder.Property(a => a.Reason).HasMaxLength(500).IsRequired();
         builder.Property(a => a.Notes).HasMaxLength(1000);
         builder.Property(a => a.ApprovedBy).HasMaxLength(100);
+        builder.Property(a => a.CancellationReason).HasMaxLength(1000);
+        builder.Property(a => a.CancelledBy).HasMaxLength(100);
         builder.Property(a => a.CreatedBy).HasMaxLength(100).IsRequired();
         builder.Property(a => a.ModifiedBy).HasMaxLength(100);
 

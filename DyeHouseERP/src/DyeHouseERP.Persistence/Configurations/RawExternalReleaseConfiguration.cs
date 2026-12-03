@@ -54,6 +54,8 @@ public class CustomerTransferConfiguration : IEntityTypeConfiguration<CustomerTr
         builder.Property(t => t.Reason).HasMaxLength(500).IsRequired();
         builder.Property(t => t.Notes).HasMaxLength(1000);
         builder.Property(t => t.ApprovedBy).HasMaxLength(100);
+        builder.Property(t => t.CancellationReason).HasMaxLength(1000);
+        builder.Property(t => t.CancelledBy).HasMaxLength(100);
         builder.Property(t => t.CreatedBy).HasMaxLength(100).IsRequired();
         builder.Property(t => t.ModifiedBy).HasMaxLength(100);
 

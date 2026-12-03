@@ -22,4 +22,10 @@ public class CustomerTransferDto
     public string? Notes { get; set; }
     public string CreatedBy { get; set; } = string.Empty;
     public DateTime CreatedAtUtc { get; set; }
+
+    /// <summary>True once the transfer was cancelled: the document stays, its stock effect is reversed.</summary>
+    public bool IsCancelled { get; set; }
+    public string? CancellationReason { get; set; }
+    public string? CancelledBy { get; set; }
+    public DateTime? CancelledAtUtc { get; set; }
 }

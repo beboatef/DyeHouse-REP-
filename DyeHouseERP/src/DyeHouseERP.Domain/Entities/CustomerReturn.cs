@@ -94,6 +94,23 @@ public class CustomerReturn : AuditableEntity
     /// the command handler resolves it from the Job Order when the caller omitted
     /// it, or requires it outright when the Job Order is unknown.
     /// </summary>
+    /// <summary>
+    /// Updates the document's descriptive data after posting. Quantities are corrected through
+    /// compensating ledger rows, never by rewriting the original IN rows (append-only).
+    /// </summary>
+    public void UpdateDetails(
+        DateTime returnDate, string? reason, string? notes, string? referenceDocument,
+        ReturnOwnership ownership)
+    {
+        ReturnDate = returnDate;
+        Reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        ReferenceDocument = string.IsNullOrWhiteSpace(referenceDocument) ? null : referenceDocument.Trim();
+        Ownership = ownership;
+        ModifiedBy = ModifiedBy ?? CreatedBy;
+        ModifiedAtUtc = DateTime.UtcNow;
+    }
+
     public CustomerReturnLine AddLine(
         Guid rawMessageId, Guid itemId, decimal? quantityKg, decimal? quantityMeter,
         Guid? productionOrderId = null, Guid? formationGroupId = null, string? notes = null)
@@ -167,6 +184,25 @@ public class CustomerReturnLine : BaseEntity
     public string? Notes { get; private set; }
 
     private CustomerReturnLine() { } // EF Core
+
+    /// <summary>
+    /// Returns the delta to apply to the lot for this line (positive = more returned stock,
+    /// negative = less). Returns (null,null) when nothing changed.
+    /// </summary>
+    public (decimal? Kg, decimal? Meter) Update(decimal? quantityKg, decimal? quantityMeter, string? notes)
+    {
+        if (quantityKg is <= 0 || quantityMeter is <= 0)
+            throw new DomainException("A customer return line quantity must be greater than zero.");
+
+        var deltaKg = (quantityKg ?? 0m) - (QuantityKg ?? 0m);
+        var deltaMeter = (quantityMeter ?? 0m) - (QuantityMeter ?? 0m);
+
+        QuantityKg = quantityKg;
+        QuantityMeter = quantityMeter;
+        Notes = string.IsNullOrWhiteSpace(notes) ? Notes : notes.Trim();
+
+        return (deltaKg == 0m ? null : deltaKg, deltaMeter == 0m ? null : deltaMeter);
+    }
 
     internal CustomerReturnLine(
         Guid customerReturnId, Guid rawMessageId, Guid itemId,

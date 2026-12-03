@@ -124,7 +124,7 @@ public class RawReceiptCancellationTests
     // =====================================================================
 
     [Fact]
-    public async Task A_Receipt_Held_By_A_Job_Order_Is_Refused_And_Changes_Nothing()
+    public async Task A_Receipt_Held_By_An_Allocated_Job_Order_Reverses_The_Order_Then_Cancels()
     {
         using var db = NewDb();
         var scene = SeedReceipt(db);
@@ -135,16 +135,143 @@ public class RawReceiptCancellationTests
         db.RawAllocations.Add(order.AllocateRaw(scene.Message.Id, scene.Item.Id, 100m, null, "seed"));
         await db.SaveChangesAsync();
 
-        var act = () => Handler(db).Handle(
-            new CancelRawMessageCommand(scene.Message.Id, "wrong customer"), CancellationToken.None);
-
-        (await act.Should().ThrowAsync<DomainException>())
-            .WithMessage("*already allocated to 1 Job Order*");
+        // Merely allocated (nothing issued yet): the order holds a claim, not stock.
+        await Handler(db).Handle(new CancelRawMessageCommand(scene.Message.Id, "wrong customer"), CancellationToken.None);
 
         var message = await db.RawMessages.AsNoTracking().SingleAsync(m => m.Id == scene.Message.Id);
-        message.Status.Should().Be(RawMessageStatus.Open);
-        message.CancellationReason.Should().BeNull();
-        (await LotBalanceKg(db, scene.Message.Id)).Should().Be(100m, "a refused cancellation posts no reversal");
+        message.Status.Should().Be(RawMessageStatus.Cancelled);
+        (await db.ProductionOrders.AsNoTracking().SingleAsync(o => o.Id == order.Id))
+            .Status.Should().Be(ProductionOrderStatus.Cancelled, "the order that claimed this material is reversed with it");
+        (await db.RawAllocations.AsNoTracking().CountAsync(a => a.RawMessageId == scene.Message.Id))
+            .Should().Be(1, "the allocation stays as history - nothing is deleted");
+        (await LotBalanceKg(db, scene.Message.Id)).Should().Be(0m);
+    }
+
+    [Fact]
+    public async Task Cancelling_A_Consumed_Receipt_Unwinds_Delivery_Ready_Goods_And_The_Stage_Issue()
+    {
+        using var db = NewDb();
+        var scene = SeedReceipt(db);
+        var ready = new Warehouse("READY", "Ready Goods", WarehouseKind.ReadyGoods, "seed");
+        db.Warehouses.Add(ready);
+
+        var order = new ProductionOrder("PRD-2026-000002", scene.Customer.Id, scene.Item.Id, DateTime.UtcNow, "seed",
+            requestedQuantityKg: 100m, requestedQuantityMeter: null);
+        db.ProductionOrders.Add(order);
+        db.RawAllocations.Add(order.AllocateRaw(scene.Message.Id, scene.Item.Id, 100m, null, "seed"));
+        order.MarkInProduction();
+
+        // The raw material was issued to the order...
+        db.InventoryTransactions.Add(new InventoryTransaction(
+            DocumentType.ProductionOrder, order.OrderNumber, order.Id, DateTime.UtcNow,
+            scene.Raw.Id, scene.Customer.Id, scene.Item.Id, rawMessageId: scene.Message.Id, productionOrderId: order.Id,
+            quantityKg: 100m, quantityMeter: null, direction: TransactionDirection.Out, createdBy: "seed"));
+
+        // ...80 KG came out as first-grade ready goods...
+        var transfer = new ReadyGoodsTransfer("RGT-1", DateTime.UtcNow, order.Id, scene.Customer.Id, scene.Item.Id,
+            ready.Id, 80m, null, "seed", category: ReadyGoodsCategory.FirstGrade);
+        db.ReadyGoodsTransfers.Add(transfer);
+        db.InventoryTransactions.Add(new InventoryTransaction(
+            DocumentType.ReadyGoodsTransfer, transfer.TransferNumber, transfer.Id, DateTime.UtcNow,
+            ready.Id, scene.Customer.Id, scene.Item.Id, rawMessageId: null, productionOrderId: order.Id,
+            quantityKg: 80m, quantityMeter: null, direction: TransactionDirection.In, createdBy: "seed",
+            readyGoodsCategory: ReadyGoodsCategory.FirstGrade));
+
+        // ...50 KG of which was delivered to the customer.
+        var delivery = new Delivery("DLV-1", DateTime.UtcNow, scene.Customer.Id, "seed");
+        delivery.AddLine(order.Id, scene.Item.Id, null, 50m, null, null, null, null,
+            category: ReadyGoodsCategory.FirstGrade);
+        delivery.MarkPrepared();
+        delivery.MarkDelivered();
+        db.Deliveries.Add(delivery);
+        db.InventoryTransactions.Add(new InventoryTransaction(
+            DocumentType.Delivery, delivery.DeliveryNumber, delivery.Id, DateTime.UtcNow,
+            ready.Id, scene.Customer.Id, scene.Item.Id, rawMessageId: null, productionOrderId: order.Id,
+            quantityKg: 50m, quantityMeter: null, direction: TransactionDirection.Out, createdBy: "seed",
+            readyGoodsCategory: ReadyGoodsCategory.FirstGrade));
+
+        order.Complete();
+        await db.SaveChangesAsync();
+
+        await Handler(db).Handle(new CancelRawMessageCommand(scene.Message.Id, "wrong item"), CancellationToken.None);
+
+        db.ChangeTracker.Clear();
+
+        (await db.RawMessages.AsNoTracking().SingleAsync(m => m.Id == scene.Message.Id))
+            .Status.Should().Be(RawMessageStatus.Cancelled);
+        (await db.ProductionOrders.AsNoTracking().SingleAsync(o => o.Id == order.Id))
+            .Status.Should().Be(ProductionOrderStatus.Cancelled, "a completed order whose chain was unwound is reversed");
+        (await db.Deliveries.AsNoTracking().SingleAsync(d => d.Id == delivery.Id))
+            .Status.Should().Be(DeliveryStatus.Cancelled, "the delivery that emptied the ready lot is cancelled first");
+        (await db.ReadyGoodsTransfers.AsNoTracking().SingleAsync(t => t.Id == transfer.Id))
+            .Status.Should().Be(ReadyGoodsTransferStatus.Cancelled);
+
+        (await LotBalanceKg(db, scene.Message.Id)).Should().Be(0m, "the receipt lot nets to zero");
+
+        var readyBalance = (await db.InventoryTransactions.AsNoTracking()
+                .Where(t => t.ProductionOrderId == order.Id && t.WarehouseId == ready.Id).ToListAsync())
+            .Sum(t => (t.QuantityKg ?? 0m) * (int)t.Direction);
+        readyBalance.Should().Be(0m, "the ready lot is unwound through reversal rows, not edited");
+
+        var orderRows = await db.InventoryTransactions.AsNoTracking()
+            .Where(t => t.RawMessageId == scene.Message.Id && t.SourceDocumentType == DocumentType.ProductionOrder)
+            .ToListAsync();
+        orderRows.Should().ContainSingle(r => r.Direction == TransactionDirection.In && r.QuantityKg == 100m,
+            "the issued raw material is returned as a new IN row");
+    }
+
+    [Fact]
+    public async Task Ready_Goods_Consumed_Outside_The_Order_Chain_Block_The_Cancellation_Before_Anything_Changes()
+    {
+        using var db = NewDb();
+        var scene = SeedReceipt(db);
+        var ready = new Warehouse("READY", "Ready Goods", WarehouseKind.ReadyGoods, "seed");
+        db.Warehouses.Add(ready);
+
+        var order = new ProductionOrder("PRD-2026-000003", scene.Customer.Id, scene.Item.Id, DateTime.UtcNow, "seed",
+            requestedQuantityKg: 100m, requestedQuantityMeter: null);
+        db.ProductionOrders.Add(order);
+        db.RawAllocations.Add(order.AllocateRaw(scene.Message.Id, scene.Item.Id, 100m, null, "seed"));
+        order.MarkInProduction();
+
+        db.InventoryTransactions.Add(new InventoryTransaction(
+            DocumentType.ProductionOrder, order.OrderNumber, order.Id, DateTime.UtcNow,
+            scene.Raw.Id, scene.Customer.Id, scene.Item.Id, rawMessageId: scene.Message.Id, productionOrderId: order.Id,
+            quantityKg: 100m, quantityMeter: null, direction: TransactionDirection.Out, createdBy: "seed"));
+
+        var transfer = new ReadyGoodsTransfer("RGT-2", DateTime.UtcNow, order.Id, scene.Customer.Id, scene.Item.Id,
+            ready.Id, 80m, null, "seed", category: ReadyGoodsCategory.FirstGrade);
+        db.ReadyGoodsTransfers.Add(transfer);
+        db.InventoryTransactions.Add(new InventoryTransaction(
+            DocumentType.ReadyGoodsTransfer, transfer.TransferNumber, transfer.Id, DateTime.UtcNow,
+            ready.Id, scene.Customer.Id, scene.Item.Id, rawMessageId: null, productionOrderId: order.Id,
+            quantityKg: 80m, quantityMeter: null, direction: TransactionDirection.In, createdBy: "seed",
+            readyGoodsCategory: ReadyGoodsCategory.FirstGrade));
+
+        // 40 KG of the ready lot left through a material sale - a document this chain does not own.
+        db.InventoryTransactions.Add(new InventoryTransaction(
+            DocumentType.MaterialSale, "MSL-1", Guid.NewGuid(), DateTime.UtcNow,
+            ready.Id, scene.Customer.Id, scene.Item.Id, rawMessageId: null, productionOrderId: order.Id,
+            quantityKg: 40m, quantityMeter: null, direction: TransactionDirection.Out, createdBy: "other",
+            readyGoodsCategory: ReadyGoodsCategory.FirstGrade));
+        order.Complete();
+        await db.SaveChangesAsync();
+
+        var act = () => Handler(db).Handle(
+            new CancelRawMessageCommand(scene.Message.Id, "wrong item"), CancellationToken.None);
+
+        (await act.Should().ThrowAsync<DomainException>()).WithMessage("*cannot be pulled back automatically*");
+
+        // A refused cancellation must leave the whole chain exactly as it was.
+        using var fresh = NewDb();
+        (await fresh.RawMessages.AsNoTracking().SingleAsync(m => m.Id == scene.Message.Id))
+            .Status.Should().Be(RawMessageStatus.Open);
+        (await fresh.ProductionOrders.AsNoTracking().SingleAsync(o => o.Id == order.Id))
+            .Status.Should().Be(ProductionOrderStatus.Completed);
+        (await fresh.ReadyGoodsTransfers.AsNoTracking().SingleAsync(t => t.Id == transfer.Id))
+            .Status.Should().Be(ReadyGoodsTransferStatus.Posted);
+        (await fresh.InventoryTransactions.AsNoTracking().CountAsync(t => t.RawMessageId == scene.Message.Id))
+            .Should().Be(2, "the receipt row and the issue row only - no reversal was posted");
     }
 
     [Fact]

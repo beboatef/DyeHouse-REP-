@@ -145,6 +145,32 @@ public class Check : AuditableEntity
         Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
     }
 
+    /// <summary>
+    /// Corrects a check's descriptive data after registration (bank, amount, dates, issuer, reference,
+    /// notes). Refused once the instrument is final (cleared or cancelled) - the correction path for a
+    /// posted check is its cancellation plus re-registration, never a silent rewrite.
+    /// </summary>
+    public void UpdateDetails(
+        string checkNumber, string bankName, string? branchName, decimal amount,
+        DateTime issueDate, DateTime dueDate, string issuer, string currency,
+        string? customerReference, string? notes)
+    {
+        if (IsFinal)
+            throw new DocumentLockedException("Check", $"{BankName}/{CheckNumber}");
+        SetCheckNumber(checkNumber);
+        SetBank(bankName, branchName);
+        SetAmount(amount);
+        SetDates(issueDate, dueDate);
+        if (string.IsNullOrWhiteSpace(issuer))
+            throw new ArgumentException("Check issuer is required.", nameof(issuer));
+        Issuer = issuer.Trim();
+        Currency = string.IsNullOrWhiteSpace(currency) ? "EGP" : currency.Trim().ToUpperInvariant();
+        CustomerReference = customerReference;
+        Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        ModifiedBy = ModifiedBy ?? CreatedBy;
+        ModifiedAtUtc = DateTime.UtcNow;
+    }
+
     // ------------------------------------------------------------ transitions
 
     /// <summary>Confirms an incoming customer check is physically in the company's hands (spec section 38 "Received" -&gt; "In Hand").</summary>
